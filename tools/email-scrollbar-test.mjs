@@ -5,10 +5,10 @@ try {
  await p.click('#start-game'); await p.waitForFunction(() => document.pointerLockElement);
  await p.evaluate(() => {office.camera.position.set(7.03,1.58,-1.15); office.camera.rotation.set(-0.47,0,0); office.render();});
  await p.mouse.down(); await p.mouse.up(); await p.waitForFunction(() => office.state === 'pc');
- await p.evaluate(() => {office.computer.click(50,162); office.render(true);});
+ await p.evaluate(() => {office.computer.click(40,100); office.render(true);});
  const before = await p.screenshot();
  const at = (x,y) => [550 + (x-400)*0.8125, 325 + (y-300)*0.8125];
- const [x,y] = at(775,240), [,end] = at(775,495);
+ const [x,y] = at(775,255), [,end] = at(775,495);
  await p.mouse.move(x,y); await p.mouse.down(); await p.mouse.move(x,end,{steps:10}); await p.mouse.up();
  await p.waitForTimeout(100);
  const after = await p.screenshot({path:'qa-email-scrollbar.png'});

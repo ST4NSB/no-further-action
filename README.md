@@ -1,5 +1,7 @@
 # No Further Action — Demo Game
 
+**[Play No Further Action (Demo)](https://no-further-action-demo.safealbatross4.chatgpt.site/)**
+
 No Further Action is a first-person psychological horror demo set in Chicago, Illinois, on the night of October 22–23, 2004. You play Johan Lenonian, a Records Review Officer in Meridian Care Group’s Records Audit and Review Department. Compare electronic records with their physical documentation and complete three assigned case reviews during an overnight shift. Exploration and discoveries are optional; once the reviews are complete, you may leave the office.
 
 ## Play locally
@@ -15,7 +17,7 @@ Open [the game](http://127.0.0.1:5173) and choose **Start Game**. On Windows, us
 
 Move with WASD, hold Shift to run, look with the mouse, and click to interact. Escape pauses exploration or leaves the computer. After acquiring the UV torch, F toggles it. L reopens a recovered document. The computer and office lights begin off.
 
-At Desk 05, turn on the computer to use Records and Email. Assigned cases unlock in order. Retrieve each corresponding folder from the archive cabinet using its four-digit reference and view its first page before submitting a review. Use the document controls or arrow keys to navigate; Space flips a supported page, and Escape closes inspection. Both review decisions count toward the shift. There is no real-time deadline or persistent shift progress.
+At Desk 05, turn on the computer to read Helen's instructions in Email; use Records to review cases. Assigned cases unlock in order. Retrieve each corresponding folder from the archive cabinet using its four-digit reference and view its first page before submitting a review. Use the document controls or arrow keys to navigate; Space flips a supported page, and Escape closes inspection. Both review decisions count toward the shift. There is no real-time deadline or persistent shift progress.
 
 ## Build and check
 
@@ -42,18 +44,28 @@ With the dev server running, `npm run compare -- after` captures twenty repeatab
 ## Extend
 
 - **office.js** assembles the floor in metres. **geometry.js** groups, transforms and merges static meshes by material. Place props before `batch()` and add a `block(x,z,width,depth)` for each walk obstruction. **models.js**, **peripherals.js**, **props.js**, **details.js**, **dressing.js**, **cartons.js**, **paperwork.js** and **finishes.js** contain furniture, signage and surface detail. Keep interactive meshes separate from batches.
-- **render.js** uses Three.js with cached directional and spot shadows, an indoor reflection probe, baked directional irradiance, depth-based ambient occlusion, screen-space colour bounce, shadowed volumetric scattering, multi-scale bloom, tone mapping, lens distortion and FXAA. It caps the drawing buffer at 1920 x 1200. The switches in **switch.js** independently change lighting, indirect fill and reflections. **occlusion.js** bakes a static density volume for soft contact shadows. **street.js** builds exterior terrain, lamps, trees, surrounding buildings and skyline in world space with instanced geometry. **windows.js** renders planar reflections on the glass and **profiles.js** provides extruded frames and curved blinds. **rain.js** animates a water film on exterior glass, and **weather.js** adds falling rain outside. Windows on neighboring buildings use parallax shading. At rest the camera uses four additional subpixel samples, resetting accumulation after each movement. If adding moving lights or furniture, update the shadow maps and refresh the probe as needed.
-- **player.js** handles movement and circle-to-box collision. **main.js** manages pointer lock, raycasting, eased camera transitions, input routing and redraws. Set the dirty flag after a visible change. **sound.js** synthesizes ventilation, electrical hum after a user gesture and plays filtered shoe recordings from **steps/**.
+- **render.js** uses Three.js with cached directional and spot shadows, an indoor reflection probe, baked directional irradiance, depth-based ambient occlusion, screen-space colour bounce, shadowed volumetric scattering, multi-scale bloom, tone mapping and FXAA. It caps the drawing buffer at 1920 x 1200. The switches in **switch.js** independently change lighting, indirect fill and reflections. **occlusion.js** bakes a static density volume for soft contact shadows. **street.js** builds exterior terrain, lamps, trees, surrounding buildings and skyline in world space with instanced geometry. **windows.js** renders planar reflections on the glass and **profiles.js** provides extruded frames and curved blinds. **rain.js** animates a water film on exterior glass, and **weather.js** adds falling rain outside. Windows on neighboring buildings use parallax shading. At rest the camera uses four additional subpixel samples, resetting accumulation after each movement. If adding moving lights or furniture, update the shadow maps and refresh the probe as needed.
+- **player.js** handles movement and circle-to-box collision. **main.js** manages pointer lock, raycasting, eased camera transitions, input routing and redraws. Set the dirty flag after a visible change. **sound.js** starts its Web Audio graph after a user gesture, synthesizes the building systems and rainfall, and plays filtered shoe recordings from **steps/**.
 - **computer.js** paints an 800 × 600 logical desktop at double resolution onto a Three.js texture. Add an app to the launcher, draw its contents and use `hit` for clickable rectangles. Monitor UV coordinates map to this logical canvas. Use `computer.key` for keyboard input.
 - **sites.js** contains a dormant prototype browser page registry; it is not exposed in the demo. Add a hostname key with title, short directory label, brand, tag, color, accent and an items array. Each entry is `[heading, body, optionalDestinationHostname]`. The directory discovers registered sites. For custom layouts extend the page renderer in computer.js. Link targets use registry names without protocols.
 
 - **materials.js** loads the local material maps. **wear.js** blends wall damage and scuffs in world space and adds cracks and chipped paint. The document layouts, labels, ambient sounds and UI are created in code.
 
+## Phase 7 rendering and sound
+
+The office uses metre-scaled plaster UVs, an exposed ceiling grid, revised fluorescent bounce and updated baked light and depth data. The washroom mirror reflects the room without a player model. The mirror still costs an extra scene pass when visible.
+
+The exterior uses a paved courtyard with sparse planting along its edges, distance-dependent extinction outside the window wall, instanced shrubs and animated wet patches. Falling rain uses world-space point sprites. A separate pane-space shader combines fixed beads, sliding drops and refracted trails. Real time drives weather independently of shift time. Stationary cameras schedule additional frames only when the window bounds enter the frustum. The 30 Hz weather redraw schedule is independent of normal movement rendering.
+
+Volume applies to ambient beds, footfalls and interaction feedback. The window and refrigerator mix follows camera position and orientation. Browser audio requires a user gesture and suspends in a hidden tab. The clips are synthesized locally except for the credited shoes.
+
+For local diagnostics, run `node tools/perf01.mjs review` with the development server running on port 5173. Chrome writes screenshots and synchronized render samples to `audit/perf01/review/`. The diagnostic uses the unminified development bundle and a GPU readback per sample. Its results are hardware-specific. `node tools/perf01-media.mjs` replaces the three local verification recordings. Neither tool is bundled with the game.
+
 ## Materials and licenses
 
 All material images are local. No external service is needed during play.
 
-- [Poly Haven](https://polyhaven.com/license) supplies the CC0 maps for [oak veneer](https://polyhaven.com/a/oak_veneer_01), [carpet](https://polyhaven.com/a/dirty_carpet), [fabric](https://polyhaven.com/a/denim_fabric_04), [painted plaster](https://polyhaven.com/a/painted_plaster_wall), [grey plaster](https://polyhaven.com/a/grey_plaster_02), [cracked plaster](https://polyhaven.com/a/worn_cracked_plaster), [asphalt](https://polyhaven.com/a/asphalt_02) and [brick](https://polyhaven.com/a/red_brick).
+- [Poly Haven](https://polyhaven.com/license) supplies the CC0 maps for [oak veneer](https://polyhaven.com/a/oak_veneer_01), [carpet](https://polyhaven.com/a/dirty_carpet), [fabric](https://polyhaven.com/a/denim_fabric_04), [painted plaster](https://polyhaven.com/a/painted_plaster_wall), [grey plaster](https://polyhaven.com/a/grey_plaster_02), [cracked plaster](https://polyhaven.com/a/worn_cracked_plaster) and [brick](https://polyhaven.com/a/red_brick).
 - [ambientCG](https://docs.ambientcg.com/license/) supplies the CC0 maps for [cork](https://ambientcg.com/a/Cork003) and [packaging paper](https://ambientcg.com/a/Paper005).
 - Three.js and its addons are distributed under the MIT license. The simulated desktop and applications are fictional recreations of period conventions.
 

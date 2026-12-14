@@ -1,4 +1,4 @@
-﻿import * as T from "three";
+import * as T from "three";
 import { scans } from "./materials.js";
 import { texture, place, box, group, cyl } from "./geometry.js";
 
@@ -25,7 +25,12 @@ export function patina(shader) {
  float switches=1.-smoothstep(.03,.34,length((wp.xy-vec2(-.91,1.31))*vec2(1.,.8))+abs(wp.z-5.94));
  float chairRub=exp(-abs(wp.y-.81)*8.);
  float worn=skirting*.77+corner*.45+ceilingStain*.31+jamb*.93+switches*.72+chairRub*.19;
- worn*=.38;
+ worn*=.29;
+ if(wp.x>15.3 && wp.z>1.2 && wp.y>1.53){
+   float run=texture2D(scuffs,wallUV*vec2(2.4,.32)).r;
+   float damp=exp(-abs(wp.y-1.54)*(3.+6.*run))+.35*corner;
+   diffuseColor.rgb*=1.-vec3(.15,.21,.27)*damp*clamp(.24+distress+.55*(.5-run),0.,1.);
+ }
  float chip=smoothstep(.72,.79,distress+.33*worn+.18*(.29-fracture));
  vec3 base=diffuseColor.rgb;
  diffuseColor.rgb*=1.045-.125*distress-clamp(worn,0.,1.)*(.09+.37*distress);
@@ -198,18 +203,21 @@ export function finishWear(shader, strength) {
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
+ float dirtMask=0.,dust=0.;
+ if(wearAmount>0.){
  vec2 local=vec2(wp.x+wp.z,wp.y+.67*wp.z);
  float grime=texture2D(scuffs,local*1.95).r;
- float dust=texture2D(scuffs,local*9.1).g;
- float dirtMask=clamp(.65-grime-.22*dust,0.,.75);
+ dust=texture2D(scuffs,local*9.1).g;
+ dirtMask=clamp(.65-grime-.22*dust,0.,.75);
  float nick=(1.-smoothstep(.05,.18,dust))*(1.-smoothstep(.12,.29,grime));
  diffuseColor.rgb*=1.-wearAmount*(vec3(.31,.38,.55)*dirtMask+.16*nick);
+ }
  `,
       )
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
- roughnessFactor=clamp(roughnessFactor+wearAmount*(.35*dirtMask+.136*dust-.119),.18,1.);
+ if(wearAmount>0.) roughnessFactor=clamp(roughnessFactor+wearAmount*(.35*dirtMask+.136*dust-.119),.18,1.);
  `,
       );
 }

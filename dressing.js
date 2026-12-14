@@ -1,4 +1,4 @@
-﻿import * as T from "three";
+import * as T from "three";
 import {
   texture,
   box,
@@ -83,7 +83,7 @@ export function conference() {
   group(-4.12, 0.808, -4.025, Math.PI + 0.24, () => papers(0, 0, 0, 2));
   for (let i = 0; i < 3; i++) {
     const x = -4.15 + i * 0.067;
-    box(0x153b60, x, 1.144, -5.818, 0.038, 0.053, 0.005, 0.002, 0, 0, 0.21);
+    box(0x153b60, x - 1.9, 1.051, -5.818, 0.038, 0.053, 0.005, 0.002, 0, 0, 0.21);
   }
 }
 export function equipment(x, z) {
@@ -100,16 +100,6 @@ export function equipment(x, z) {
     box(0xbdb6a4, -0.617, y - 0.012, 0.292, 0.022, 0.009, 0.005, 0.002);
     box(0x43503c, -0.74, y - 0.014, 0.29, 0.012, 0.003, 0.004);
   }
-  for (let s of [-1, 1])
-    cord(
-      charcoal,
-      0.004,
-      [s * 0.22, 0.46, -0.368],
-      [s * 0.17, 0.17, -0.265],
-      [s * 0.24, 0.021, -0.077],
-      [s * 0.33, 0.018, -0.016],
-      [s * 0.58, 0.114, -0.216],
-    );
   for (let i = 0; i < 3; i++) {
     const y = 0.196 + i * 0.215;
     for (let side of [-1, 1])

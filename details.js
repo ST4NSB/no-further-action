@@ -13,7 +13,6 @@ import {
   contact,
   surface,
   texture,
-  glow,
   print,
   rand,
 } from "./geometry.js";
@@ -23,6 +22,7 @@ const aluminum = 0x9b9b93;
 import { carton } from "./cartons.js";
 import { notices } from "./paperwork.js";
 function copier() {
+  const railGrey=0x5c5b54;
   block(0, 0, 0.94, 0.8);
   contact(0, 0, 0, 1.76, 1.48);
   box(0x474744, 0, 0.105, 0, 0.66, 0.17, 0.58, 0.024);
@@ -42,7 +42,30 @@ function copier() {
   box(black, -0.058, 1.161, -0.03, 0.047, 0.048, 0.384);
   box(cream, 0.107, 1.165, -0.03, 0.31, 0.016, 0.437, 0.006, 0, 0, 0.09);
   box(0x505350, 0.063, 0.952, 0.398, 0.58, 0.081, 0.153, 0.015, 0.32);
-  box(glow(0x759d87), -0.082, 0.99, 0.405, 0.203, 0.01, 0.068, 0, 0.32);
+  const lcd=print("READY      01","#778d71","#1e3021",65);
+  lcd.emissiveMap=lcd.map;
+  lcd.emissive.setHex(0x8caa80);
+  place(new T.PlaneGeometry(.197,.058),lcd,-.082,.998,.405,-Math.PI/2+.32);
+  for(let i=0;i<3;i++){
+    const y=.225+i*.144;
+    box(railGrey,-.205,y,.357,.141,.04,.005,.002);
+    place(new T.PlaneGeometry(.129,.032),print((i+1)+"   LETTER","#ebe5d3","#363730",52),-.205,y,.361);
+    box(black,.303,y,.358,.013,.072,.004);
+    box(cream,.303,y-.017,.361,.008,.031,.003);
+  }
+  for(const s of [-1,1]){
+    box(railGrey,s*.272,1.02,-.344,.087,.085,.055,.006);
+    box(railGrey,s*.17,.715,.414,.008,.028,.115,.002);
+    for(let i=0;i<14;i++) box(railGrey,s*.381,.265+i*.014,-.165,.003,.006,.178);
+    box(railGrey,s*.381,.628,0,.003,.005,.65);
+    box(black,s*.29,.036,.222,.064,.071,.061,.012);
+  }
+  for(let i=0;i<4;i++) box(0xebe8de,.006*i,.714+i*.001,.419,.27,.001,.192,0,0,.014*i);
+  for(let i=0;i<4;i++) box(railGrey,.068+i*.052,1.177+i*.0047,-.03,.005,.008,.397,.002);
+  for(let i=0;i<8;i++) box(railGrey,-.298+i*.019,1.193,-.043,.008,.003,.237);
+  cyl(0xab5237,.231,1,.41,.014,.014,.32);
+  box(cream,-.72,.24,-.39,.14,.12,.021,.004);
+  cord(railGrey,.004,[-.22,.55,-.33],[-.43,.34,-.374],[-.56,.125,-.35],[-.676,.23,-.387]);
   for (let i = 0; i < 4; i++)
     for (let j = 0; j < 3; j++)
       box(
@@ -61,7 +84,7 @@ function copier() {
     box(black, -0.381, 0.59 + i * 0.018, 0, 0.005, 0.006, 0.32);
   cord(
     black,
-    0.012,
+    0.005,
     [-0.3, 0.15, -0.24],
     [-0.54, 0.02, -0.16],
     [-0.69, 0.019, -0.28],
@@ -183,112 +206,28 @@ function board() {
     const navy = "#203e6b",
       red = "#ab382c",
       green = "#144b40";
-    marker("Q4   /   Forecast", 108, 103, 54, navy);
-    stroke(
-      [
-        [98, 128],
-        [339, 126],
-        [480, 119],
-      ],
-      navy,
-    );
-    stroke(
-      [
-        [108, 180],
-        [105, 311],
-        [111, 446],
-        [429, 443],
-        [760, 449],
-      ],
-      navy,
-    );
-    for (let i = 0; i < 7; i++) {
-      let x = 149 + i * 87,
-        y = 314 + Math.cos(i * 0.72) * 49;
-      stroke(
-        [
-          [x, 440],
-          [x + 2, y],
-          [x + 47, y + 1],
-          [x + 48, 441],
-        ],
-        navy,
-      );
-      for (let v = y + 16; v < 438; v += 13)
-        stroke(
-          [
-            [x + 2, v],
-            [x + 44, v - 12],
-          ],
-          "#355b87ab",
-          2.5,
-        );
-      marker(["M", "T", "W", "Th", "F", "S", "Su"][i], x + 5, 487, 30, navy);
-    }
-    stroke(
-      [
-        [123, 354],
-        [335, 301],
-        [538, 243],
-        [744, 189],
-      ],
-      red,
-      5,
-    );
-    stroke(
-      [
-        [711, 184],
-        [744, 189],
-        [729, 221],
-      ],
-      red,
-      5,
-    );
-    marker("Fri. 10/22", 862, 107, 38, red);
-    for (const [i, t] of [
-      "Confirm totals",
-      "Review w/ Finance",
-      "Field reports",
-    ].entries()) {
-      const y = 197 + i * 98;
-      stroke(
-        [
-          [858, y - 29],
-          [894, y - 29],
-          [894, y + 5],
-          [860, y + 5],
-          [858, y - 29],
-        ],
-        green,
-      );
-      marker(t, 921, y, 48, green);
-    }
-    stroke(
-      [
-        [850, 172],
-        [875, 195],
-        [910, 143],
-      ],
-      red,
-      6,
-    );
-    stroke(
-      Array.from({ length: 26 }, (_, j) => [
-        1081 + 254 * Math.cos(j * 0.269),
-        377 + 56 * Math.sin(j * 0.269) - 12 * Math.cos(j * 0.269),
-      ]),
-      red,
-    );
-    marker("by 5!", 1334, 424, 41, red);
-    stroke(
-      [
-        [775, 114],
-        [778, 292],
-        [767, 487],
-      ],
-      "#3856917a",
-      3,
-    );
+    const charcoal="#273033";
+    marker("RECORDS REVIEW PROCEDURE",396,71,48,navy);
+    stroke([[391,84],[799,82],[1148,85]],navy,3);
+    const arrow=(x,y,u,v)=>{
+      stroke([[x,y],[(x+u)/2+3*jitter(),(y+v)/2],[u,v]],navy,4);
+      stroke([[u-11,v-11],[u,v],[u+10,v-12]],navy,4);
+    };
+    marker("Assigned case",624,141,42,charcoal);
+    arrow(755,153,756,184);
+    marker("Check original documentation",465,227,41,charcoal);
+    arrow(755,238,755,268);
+    marker("Compare electronic record",498,308,41,charcoal);
+    stroke([[755,321],[755,343]],navy);
+    stroke([[353,346],[756,343],[1150,347]],navy);
+    for(const x of [353,1150]) arrow(x,346,x,377);
+    marker("Consistent documentation",102,420,39,charcoal);
+    marker("Outstanding concerns",945,420,39,charcoal);
+    for(const x of [353,1150]) arrow(x,429,x,454);
+    marker("APPROVE",247,498,44,green);
+    marker("RETURN FOR REVIEW",923,498,44,red);
+    marker("Check supporting evidence.",117,554,32,navy);
+    marker("Record reason for return.",947,554,32,navy);
     for (let i = 0; i < 130; i++) {
       c.strokeStyle = "#6b574307";
       c.beginPath();
@@ -298,7 +237,7 @@ function board() {
   });
   box(aluminum, -5, 1.67, -5.89, 3.54, 1.34, 0.07, 0.019);
   box(
-    new T.MeshStandardMaterial({ map, roughness: 0.35 }),
+    new T.MeshStandardMaterial({ map, roughness: 0.29 }),
     -5,
     1.67,
     -5.85,
@@ -307,6 +246,10 @@ function board() {
     0.013,
   );
   box(aluminum, -5, 1, -5.804, 3.54, 0.024, 0.15);
+  box(black,-4.26,1.036,-5.785,.17,.047,.072,.009);
+  box(0x736f66,-4.26,1.013,-5.785,.164,.009,.071);
+  for(const x of [-6.72,-3.28]) for(const y of [1.035,2.305])
+    cyl(black,x,y,-5.852,.007,.006,Math.PI/2);
   for (let i = 0; i < 3; i++)
     cyl(
       [0x19395a, 0x762316, black][i],
@@ -343,11 +286,13 @@ export function details() {
     box(aluminum, 0.467, 1, 0.117, 0.081, 0.24, 0.046, 0.006);
     casing();
     box(black, 0, 2.49, 0.082, 0.48, 0.201, 0.155, 0.01);
-    const exit = print("E X I T", "#185333", "#f2fff4", 74);
+    box(aluminum,0,2.49,.045,.505,.215,.055,.009);
+    for(const x of [-.23,.23]) cyl(aluminum,x,2.49,.16,.005,.006,Math.PI/2);
+    const exit = print("E X I T", "#187447", "#f2fff4", 91);
     exit.emissiveMap = exit.map;
     exit.emissive.set(0xc5ffd4);
     exit.emissiveIntensity = 0.8;
-    box(exit, 0, 2.49, 0.168, 0.445, 0.178, 0.018);
+    place(new T.PlaneGeometry(.445,.178),exit,0,2.49,.161);
     group(2.76, 0, 0, 0, noticeboard);
     group(-1.59, 2.06, 0, 0, clock);
     group(-1.69, 0, 0.432, 0, copier);

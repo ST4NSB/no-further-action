@@ -6,6 +6,7 @@ try {
  await p.click('main button'); await p.waitForFunction(() => document.pointerLockElement);
  await p.evaluate(() => { office.camera.position.set(7.03,1.58,-1.15); office.camera.rotation.set(-0.47,0,0); office.render(); });
  await p.mouse.down(); await p.mouse.up(); await p.waitForFunction(() => office.state === 'pc');
+ await p.evaluate(() => office.computer.click(769,24));
  await p.evaluate(() => office.computer.click(49,56));
  assert.equal(await p.evaluate(() => office.computer.info.app), 'Records');
  await p.evaluate(() => office.computer.click(280,483));

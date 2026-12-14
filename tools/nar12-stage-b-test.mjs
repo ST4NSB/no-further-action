@@ -11,11 +11,11 @@ try {
  await p.click('#start-game'); await p.waitForFunction(()=>document.pointerLockElement);
  await p.evaluate(()=>{office.camera.position.set(7.03,1.58,-1.15);office.camera.rotation.set(-.47,0,0);office.render();});
  await p.mouse.down();await p.mouse.up();await p.waitForFunction(()=>office.state==='pc');
- await p.evaluate(()=>office.computer.click(50,162));assert.equal(await subject(),'Records review responsibilities');await save('induction');
+ await p.evaluate(()=>office.computer.click(40,100));assert.equal(await subject(),'Records review responsibilities');await save('induction');
  await p.evaluate(()=>{window.textCalls=[];office.computer.scroll(9999,800);});
  assert.ok(await p.evaluate(()=>textCalls.some(v=>v.t.includes('Kind regards,')&&v.y>225&&v.y<517)));
  await p.evaluate(()=>office.computer.click(700,205));assert.equal(await subject(),'Daily case reviews');await save('pinned');
- const first=['Coffee','Office printer','UV torch','Have you heard from Michael?','Outstanding assignments','Friday','Bathroom lights'];
+ const first=['UV torch','Have you heard from Michael?','Outstanding assignments','Friday','Bathroom lights','The office stapler','Older records'];
  for(let i=0;i<first.length;i++){await p.evaluate(y=>office.computer.click(40,y),146+i*56);assert.equal(await subject(),first[i]); if(first[i]==='Have you heard from Michael?'){await p.evaluate(()=>office.computer.click(700,205));assert.equal(await subject(),'Re: Have you heard from Michael?');} if(first[i]==='Outstanding assignments'){await p.evaluate(()=>office.computer.click(700,205));assert.equal(await subject(),'Michael Bennett');}}
  await save('inbox-first');
  const xy=(x,y)=>[550+(x-400)*.8125,325+(y-300)*.8125];const [x,y]=xy(241,155),[,end]=xy(241,510);
@@ -37,5 +37,5 @@ try {
  await p.evaluate(()=>{for(const r of ['0246','0247','0248']){office.computer.shift.inspect(r);office.computer.shift.submit(r,'approve');}office.camera.position.set(0,1.58,4.7);office.camera.lookAt(0,1.3,5.9);office.render();});await p.mouse.down();await p.mouse.up();await p.waitForSelector('#ending.visible');
  await p.waitForTimeout(1100);await p.getByText('Reveal hint 1').first().click();await p.getByText('Reveal hint 2').first().click();await p.getByText('Reveal hint 1').click();await p.getByText('Reveal hint 2').click();
  assert.match(await p.locator('#ending').innerText(),/What does the arrow on the child's drawing mean\?/);assert.match(await p.locator('#ending').innerText(),/What did Michael need the UV torch for\?/);await p.screenshot({path:'audit/nar12-final/ending-hints.png'});
- console.log('Menu, 11 inbox threads, both inbox regions, records, samples of four folders, reminder and ending hints passed');
+ console.log('Menu, 9 inbox threads, both inbox regions, records, samples of four folders, reminder and ending hints passed');
 } finally { await browser.close(); }

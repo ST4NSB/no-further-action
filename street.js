@@ -1,9 +1,10 @@
-﻿import * as T from "three";
+import * as T from "three";
 import { scene } from "./geometry.js";
+import { weatherTime } from "./weather.js";
 import { scans } from "./materials.js";
 
 // World-space shading for the block outside. Sources are fixed to the lamp posts.
-// Kind 1 brick, 2 glass, 3 wet asphalt, 4 sidewalk, 5 luminous, 6 line paint, 7 tower.
+// Kind 1 brick, 2 glass, 5 luminous, 7 tower, 8 foliage, 10 damp soil.
 // Coordinate axes of a shop/office pane, constant across its triangles.
 const paneData = `
 flat varying vec3 rightAxis;
@@ -32,7 +33,8 @@ const fragment =
 varying vec3 P,N,tint;
 varying vec2 coord;
 flat varying float k;
-uniform sampler2D brick,asphalt,concrete;
+uniform sampler2D brick,ground,concrete;
+uniform float weatherTime;
 uniform vec3 posts[16];
 float hash(vec2 p){return fract(sin(dot(p,vec2(119.,337.)))*42573.37);}
 void main(){
@@ -43,20 +45,34 @@ void main(){
  float height=P.y+18.;
  vec3 albedo=tint;
  float dirt=texture2D(concrete,uv*.19).r;
- float grit=texture2D(asphalt,P.xz*.19).r;
+ float grit=texture2D(ground,P.xz*.19).r;
  vec3 ambient=vec3(.047,.079,.139)*(.55+.42*N.y+.18*N.x);
  if(k==1.)albedo*=texture2D(brick,uv/2.95).rgb*2.7;
- float ripple=texture2D(asphalt,P.xz*vec2(.31,1.56)).r;
- float pool=smoothstep(.22,.62,texture2D(concrete,P.xz*.104).g+grit*.64);
- if(k==3.)albedo*=vec3(.12+grit*4.5)*(1.-.52*pool);
- if(k==4.)albedo*=.38+dirt*1.24;
- if(k==10.)albedo*=vec3(.39+.75*dirt,.46+.65*dirt,.35+.54*dirt)*(1.-.24*pool);
- if(k==6.)albedo*=.64*smoothstep(.029,.16,grit+.035*dirt);
- if(k==4.&&N.y>.5)albedo*=.78;
+ float ripple=texture2D(ground,P.xz*vec2(.31,1.56)).r;
+ float pool=0.;
+ if(k==10.){
+   // Broad pedestrian paving with inset border courses along both facades.
+   vec2 paving=P.xz/vec2(1.5,1.18);
+   vec2 joint=abs(fract(paving+.5)-.5);
+   float seam=min(joint.x,joint.y);
+   float band=1.-smoothstep(.17,.24,abs(abs(P.x+20.)-7.5));
+   float slab=hash(floor(paving));
+   float hollow=texture2D(concrete,P.xz*.083).r+.53*texture2D(concrete,P.zx*.26).g;
+   pool=smoothstep(.35,.52,hollow+.045*sin(P.z*1.6+P.x));
+   albedo=vec3(.27,.266,.241)*(.73+.14*slab+grit*.84+dirt*.66);
+   albedo*=mix(.48,1.,smoothstep(.002,.021,seam))*(1.-.41*band);
+   vec2 cell=P.xz*1.7;
+   float id=hash(floor(cell));
+   float t=fract(weatherTime*1.8+id*81.);
+   float ring=length(fract(cell)-.25-.5*vec2(id,fract(id*37.)))-.31*t;
+   ripple=.1+pool*(1.-smoothstep(.0,.046,abs(ring)))*(1.-t);
+   albedo=mix(albedo,vec3(.024,.043,.074)+.155*ripple,pool*.43);
+ }
+
  vec3 light=ambient;
  vec3 spec=vec3(0.);
  if(height<15.){
- vec3 wetN=normalize(vec3(grit-.096,.91,texture2D(asphalt,P.zx*.26).r-.10));
+ vec3 wetN=normalize(vec3(grit-.096,.91,texture2D(ground,P.zx*.26).r-.10));
  for(int i=0;i<16;i++){
  vec3 toLamp=posts[i]-P;
  float len=length(toLamp);
@@ -64,7 +80,7 @@ void main(){
  vec3 sodium=i==1||i==8?vec3(.72,.88,1.):vec3(1.,.47,.15);
  float power=28./(1.+len*len)*(1.-smoothstep(8.,16.,len));
  light+=sodium*power*(.15+.85*max(0.,dot(N,l)))*smoothstep(-.55,.43,l.y);
- if(k==3.||k==6.||k==4.||k==10.){
+ if(k==10.){
  vec3 halfVector=normalize(v+l);
  // Reflections stretch along the line of sight. Break them up with
  // short, crosswise ripples, and lift the specular response in puddles.
@@ -73,12 +89,12 @@ void main(){
  float longitudinal=dot(halfVector.xz,vec2(-across.y,across.x))+.415*(grit-.094);
  float streak=exp(-lateral*lateral*570.-longitudinal*longitudinal*11.);
  float shine=pow(max(0.,dot(wetN,halfVector)),107.);
- spec+=sodium*power*(shine*.58+streak*(.78+pool*3.1))*(k==10.?.10:k==4.?.14:1.)*(.46+5.*ripple);
+ spec+=sodium*power*(shine*.58+streak*(.78+pool*3.1))*(.018+.35*pool)*(.46+5.*ripple);
  }
  }
  }
  vec3 rgb=light*albedo*(.62+.69*dirt)+spec;
- rgb=mix(rgb,vec3(.027,.043,.066),smoothstep(45.,200.,d)*.65);
+
  if(k==2.){
  // Trace into a shallow virtual room. Desks and vertical shades sit
  // at different depths from the rear wall, so they shift with the view.
@@ -138,10 +154,12 @@ void main(){
  }
  // Layers of cooler air above street level and warm suspended mist
  // within the lamp pools. Emissive sources carry further than the masonry.
- float mist=1.-exp(-.034*max(d-9.,0.)-.014*max(d-43.,0.));
+ float path=max(0.,d*(1.-clamp((cameraPosition.x+8.)/max(.01,cameraPosition.x-P.x),0.,1.)));
+ float mist=1.-exp(-.021*path-.000145*path*path-.013*path*exp(-max(0.,height)*.11));
  vec3 haze=mix(vec3(.047,.031,.023),vec3(.013,.023,.039),smoothstep(0.,15.,height));
  haze+=vec3(.013,.011,.009)*exp(-abs(height-18.)*.145)*smoothstep(24.,85.,d);
- if(k==5.||k==7.||k==9.)mist=1.-pow(1.-mist,.69);
+ if(k==2.||k==5.||k==7.||k==9.)mist=1.-pow(1.-mist,.69);
+ if(k==10.||k==8.) haze=mix(haze,vec3(.009,.015,.022),.67);
  rgb=mix(rgb,haze,mist);
  rgb*=mix(.71,.91,smoothstep(4.,25.,height));
  gl_FragColor=vec4(rgb,1.);
@@ -532,7 +550,7 @@ export function street() {
     vertexShader: vertex,
     fragmentShader: fragment,
     uniforms: {
-      asphalt: { value: scans.road[0] },
+      ground: { value: scans.rug[0] }, weatherTime,
       brick: { value: scans.brick[0] },
       concrete: { value: scans.age[0] },
       posts: { value: posts },
@@ -550,7 +568,36 @@ export function street() {
     mesh.setMatrixAt(i, matrix);
     mesh.setColorAt(i, color);
   });
+  mesh.layers.set(4);
   scene.add(mesh);
+  // Clusters of wet ground cover with irregular edges between the lamps.
+  const shrub=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
+    new T.ShaderMaterial({
+      vertexShader:`
+      varying vec3 leafColor;
+      void main(){
+        vec4 P=instanceMatrix*vec4(position,1.);
+        float d=distance(cameraPosition,P.xyz);
+        float sky=.26+.74*max(0.,normal.y);
+        leafColor=mix(instanceColor*sky,vec3(.016,.023,.026),1.-exp(-.022*d));
+        gl_Position=projectionMatrix*viewMatrix*P;
+      }`,
+      fragmentShader:`varying vec3 leafColor;void main(){gl_FragColor=vec4(leafColor,1.);}`
+    }),36);
+  // Low plantings confined to the edges of the promenade.
+  for(let i=0;i<36;i++){
+    const patch=Math.floor(i/6);
+    transform.position.set((patch%2?-29.4:-10.6)+random()*.52,-17.91,
+      [-19,-3,14][Math.floor(patch/2)]+(i%6)*.47);
+    const r=.29+.26*random();
+    transform.scale.set(r,.17+r*.59,r*.89);
+    transform.rotation.set(0,i,0);
+    transform.updateMatrix();
+    shrub.setMatrixAt(i,transform.matrix);
+    shrub.setColorAt(i,new T.Color([0x26301c,0x29351c,0x49351e,0x242817][i%4]));
+  }
+  shrub.layers.set(4);
+  scene.add(shrub);
   // Depth-tested scattering around each bulb. A single batch faces the camera.
   const haze = new T.InstancedMesh(
     new T.PlaneGeometry(6.6, 6.6),
@@ -583,5 +630,6 @@ export function street() {
     haze.setMatrixAt(i, new T.Matrix4().setPosition(v));
     haze.setColorAt(i, new T.Color(i === 1 || i === 8 ? 0xa9d7ff : 0xffa456));
   });
+  haze.layers.set(4);
   scene.add(haze);
 }

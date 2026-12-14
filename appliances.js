@@ -251,14 +251,44 @@ const grille = new T.MeshStandardMaterial({
   roughness: 0.18,
   metalness: 0.19,
   map: texture(768, 448, (c, w, h) => {
-    c.fillStyle = "#101216";
+    const reflection=c.createLinearGradient(0,0,w,h*.8);
+    for(const [t,col] of [[0,"#292e31"],[.25,"#515657"],[.27,"#454b4b"],[.49,"#252c30"],[1,"#171b1f"]])
+      reflection.addColorStop(t,col);
+    c.fillStyle=reflection;
     c.fillRect(0, 0, w, h);
-    c.fillStyle = "#40433f";
+    c.fillStyle = "#090909";
     for (let j = 0; j < 108; j++)
       for (let i = 0; i < 188; i++) c.fillRect(i * 4 + 10, j * 4 + 10, 2, 2);
   }),
 });
 export function microwave() {
+  box(stainless,.93,1.16,.228,.456,.289,.017,.008);
+  box(abs,.93,1.16,.238,.451,.285,.019,.009);
+  box(stainless,.903,1.16,.249,.369,.215,.008,.004);
+  for(const y of [1.049,1.27]){
+    cyl(abs,1.117,y,.259,.022,.023,half);
+    cyl(stainless,1.117,y,.27,.019,.007,half);
+  }
+  for(const y of [1.06,1.164]){
+    cyl(rim,1.23,y,.216,.041,.009,half);
+    cyl(abs,1.23,y,.245,.034,.01,half);
+    for(let i=0;i<36;i++){
+      const a=i*Math.PI/18;
+      box(abs,1.23+.039*Math.cos(a),y+.039*Math.sin(a),.233,.002,.003,.022,.0008,0,0,a);
+    }
+    box(stainless,1.23,y,.253,.011,.058,.009,.004);
+  }
+  for(const s of [-1,1]){
+    box(stainless,.99+s*.312,1.16,.209,.006,.326,.005,.002);
+    for(let j=0;j<12;j++) box(abs,.99+s*.325,1.219,-.156+j*.016,.003,.083,.007,.001);
+  }
+  for(const s of [-1,1]){
+    box(rim,.99+s*.325,1.169,.167,.002,.323,.004);
+    box(stainless,.698,1.16+s*.101,.244,.017,.041,.018,.002);
+  }
+  for(const [y,label] of [[1.117,"TIME"],[1.222,"POWER"]])
+    place(new T.PlaneGeometry(.061,.012),print(label,"#b5b39c","#30312d",62),1.23,y,.212);
+  box(rim,1.238,1.279,.215,.135,.062,.032,.004);
   box(rim, 0.929, 1.16, 0.239, 0.446, 0.281, 0.022, 0.011);
   box(grille, 0.903, 1.16, 0.252, 0.36, 0.205, 0.007, 0.003);
   cord(

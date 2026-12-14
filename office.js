@@ -50,7 +50,7 @@ tubes.onBeforeCompile = (shader) => {
  if(abs(fixture.z)<.2) p=vec2(fixture.x-(fixture.x<14.?12.:16.9),fixture.z);
  float row=floor(p.y/.173+.5);
  float r=fract(sin(dot(bay,vec2(42.89,12.41))+row)*642.3);
- vec3 tint=(bay.x==1.||(bay.x>1.&&bay.x<4.&&bay.y>=0.))?vec3(1.,.845,.62):vec3(.86,1.,.97);
+ vec3 tint=(bay.x==1.||(bay.x>1.&&bay.x<4.&&bay.y>=0.))?vec3(1.,.91,.78):vec3(.95,1.,.98);
  float tube=1.-smoothstep(.007,.062,abs(p.y-row*.173));
  float ends=1.-smoothstep(.42,.563,abs(p.x));
  diffuseColor.rgb*=mix(.00035,1.,roomPower(fixture.xz))*tint*(.61+.45*r)*(.32+tube*1.14)*(.31+.69*ends);
@@ -84,6 +84,9 @@ function shell() {
         z = j * 0.6 - 5.7;
       box(tile, x, 3, z, 0.986, 0.022, 0.587);
     }
+  // Exposed T-bar flanges sit just below the acoustical panels.
+  for(let i=0;i<=28;i++) box(trim,i-8,2.988,0,.019,.006,12);
+  for(let j=0;j<=20;j++) box(trim,6,2.989,j*.6-6,28,.006,.019);
   for (const x of [12, 16.9]) {
     box(rail, x, 2.95, 0, 0.94, 0.068, 0.25, 0.01);
     box(tubes, x, 2.908, 0, 0.9, 0.023, 0.2, 9e-3);
@@ -128,6 +131,8 @@ function shell() {
     let side = a < 0;
     group(side ? 20 : 6, 0, side ? 0 : a ? 6 : -6, a, () => {
       box(wall, 0, 1.5, 0, side ? 12 : 28, 3, 0.12);
+      box(trim,0,2.968,.068,side?12:28,.038,.023);
+      if(!a || side) box(rail,0,.052,.065,side?12:28,.104,.018);
     });
   }
   group(-8, 0, 0, Math.PI / 2, () => {
@@ -250,7 +255,7 @@ function breakRoom() {
       metalness: 0.34,
       roughness: 0.18,
     });
-    const clock = print("", "#181c15", "#73f175", 84);
+    const clock = print("0 : 0 0", "#09150f", "#73f175", 93);
     clock.emissiveMap = clock.map;
     clock.emissive.set(10944442);
     clock.emissiveIntensity = 0.9;
@@ -274,6 +279,12 @@ function breakRoom() {
         [x + 0.423, 1, -0.12],
       );
     }
+    box(rail,0,.942,.395,3.98,.006,.004);
+    box(trim,0,1.691,.062,3.85,.024,.028,.004);
+    for(let i=-3;i<=3;i++) for(const y of [.22,.74,1.85,2.34]){
+      const x=i*.55+(i%2===0?.261:-.261);
+      cyl(rail,x,y,y>1?.119:.399,.006,.058);
+    }
     drip(clock);
     coffeeTin();
     contact(1, 0.97, 0, 1.21, 0.77);
@@ -289,17 +300,15 @@ function breakRoom() {
       5e-3,
     );
     box(cream, 0.124, 1.101, 0.01, 0.125, 0.076, 8e-3, 0, 0.11, 0, 0.17);
-    for (let i = 0; i < 3; i++) mug(-0.6 + i * 0.19, 0.97, 0.18, i);
+    for (let i = 0; i < 3; i++) group(-.6 + i*.19,.97,.18,[.45,-.92,2.4][i],()=>mug(0,0,0,i));
     box(trim, 0.99, 1.16, 0, 0.65, 0.38, 0.42, 0.02);
     box(black, 0.93, 1.16, 0.22, 0.46, 0.29, 0.02, 0.01);
     microwave();
     box(clock, 1.238, 1.279, 0.234, 0.125, 0.048, 9e-3);
     for (let i = 0; i < 2; i++) {
       cyl(rail, 1.23, 1.06 + i * 0.104, 0.23, 0.039, 0.03, Math.PI / 2);
-      box(cream, 1.23, 1.072 + i * 0.104, 0.247, 4e-3, 0.023, 4e-3);
+      box(cream, 1.23, 1.077 + i * 0.104, 0.258, 4e-3, 0.023, 4e-3);
     }
-    for (let i = 0; i < 14; i++)
-      box(rail, 1.317, 1.217, -0.125 + i * 0.014, 5e-3, 0.089, 5e-3);
     box(cream, 0.99, 0.982, 0, 0.55, 0.026, 0.39);
     for (let i = 0; i < 5; i++)
       box(7953211, -0.684 + i * 0.043, 1.04, -0.187, 0.039, 0.14, 0.123, 2e-3);

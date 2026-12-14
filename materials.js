@@ -11,7 +11,6 @@ import paint2 from "./materials/painted_plaster_wall_Rough.jpg";
 import cloth0 from "./materials/denim_fabric_04_Diffuse.jpg";
 import cloth1 from "./materials/denim_fabric_04_nor_gl.jpg";
 import cloth2 from "./materials/denim_fabric_04_Rough.jpg";
-import road0 from "./materials/asphalt_02_Diffuse.jpg";
 import brick0 from "./materials/red_brick_Diffuse.jpg";
 import age0 from "./materials/grey_plaster_02_Diffuse.jpg";
 import cracks0 from "./materials/worn_cracked_plaster_Diffuse.jpg";
@@ -30,7 +29,6 @@ const files = {
   rug: [rug0, rug1, rug2],
   paint: [paint0, paint1, paint2],
   cloth: [cloth0, cloth1, cloth2],
-  road: [road0],
   brick: [brick0],
   age: [age0],
   cracks: [cracks0],
@@ -53,9 +51,9 @@ await Promise.all(
 export function scanned(color, style, scale) {
   const [id, tint, u, v, strength, rough] = {
     cork: ["cork", color, 5, 2.7, 0.7, 0.98],
-    oak: ["wood", 0xe0c5aa, 0.78, 1.3, 0.21, 0.81],
-    paint: ["paint", color, scale, 1, 0.19, 0.96],
-    rug: ["rug", 0xd3dfed, scale, 6, 0.38, 1],
+    oak: ["wood", 0xdec8ae, 0.78, 1.3, 0.14, 0.73],
+    paint: ["paint", color, 1, 1, 0.14, 0.96],
+    rug: ["rug", 0xd3dfed, scale, 6, 0.53, 1],
     weave: ["cloth", scale === 1 ? 0x969da4 : 0xadb4b5, scale, scale, 0.44, 1],
   }[style];
   const [map, normalMap, roughnessMap] = scans[id].map((tex) => {
@@ -76,6 +74,7 @@ export function scanned(color, style, scale) {
     roughness: rough,
     color: tint,
   });
+  material.userData.plaster = style === "paint";
   material.userData.floor = style === "rug";
   material.userData.fabric = style === "weave";
   return material;

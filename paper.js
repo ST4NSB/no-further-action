@@ -134,7 +134,7 @@ function drawing(ctx, r) {
   line(brown, 10, 520, 1110, 512, 838, 658, 838, 669, 1125);
   oval(black, 7, 631, 981, 7, 9);
   line(blue, 12, 759, 735, 952, 724, 960, 934, 758, 942, 756, 731);
-  function face(x, y, s) {
+  function face(x, y, s, angry = false) {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(s, s);
@@ -153,7 +153,17 @@ function drawing(ctx, r) {
         -51 - i * 2,
       );
     for (let side of [-1, 1]) line(black, 12, side * 33, -10, side * 33, -1);
-    line(black, 8, -25, 45, 24, 44);
+    if (angry) {
+      // Consume the same crayon samples so the child's strokes stay identical.
+      ctx.save(); ctx.beginPath(); ctx.rect(0,0,0,0); ctx.clip();
+      line(black,8,-25,45,24,44); ctx.restore();
+      const saved=r;
+      r=random(127);
+      line(black,12,-57,-40,-12,-17);
+      line(black,12,10,-17,53,-43);
+      line(black,11,-37,55,-16,35,12,32,31,50);
+      r=saved;
+    } else line(black, 8, -25, 45, 24, 44);
     ctx.restore();
   }
   line(red, 13, 811, 933, 852, 856, 907, 932);
@@ -161,7 +171,7 @@ function drawing(ctx, r) {
     line(brown, 7, 812 + i, 793, 795 + i, 889, 785 + i, 901);
   for (let i = 0; i < 10; i++)
     line(brown, 7, 890 + i, 789, 901 + i, 861, 910 + i, 890);
-  face(851, 816, 0.52);
+  face(851, 816, 0.52, true);
   line(blue, 10, 749, 943, 969, 934);
   line(black, 12, 296, 1188, 286, 1328, 228, 1346);
   line(black, 12, 382, 1194, 412, 1334, 465, 1342);
@@ -176,8 +186,10 @@ function printPage(ctx, ref, index, page) {
   const medical = page === letter;
   ctx.fillStyle = "#25282a";
   if (!medical) {
+    ctx.fillStyle="#293d41";
+    ctx.fillRect(105,65,10,32);
     ctx.font = "bold 27px Arial";
-    ctx.fillText("MERIDIAN CARE GROUP  /  CASE RECORD", 105, 94);
+    ctx.fillText("MERIDIAN CARE GROUP  /  CASE RECORD", 129, 94);
     ctx.font = "25px monospace"; ctx.fillText("REF  " + ref, 895, 94);
     ctx.fillRect(105, 116, 990, 3);
     ctx.font = "bold 46px Georgia"; ctx.fillText(page.title, 105, 180, 990);
@@ -185,6 +197,12 @@ function printPage(ctx, ref, index, page) {
     ctx.font = "26px Arial";
     info.forEach((line, i) => ctx.fillText(line, 105, 230 + i * 36, 990));
     ctx.fillRect(105, 420, 990, 1);
+    ctx.fillStyle="#222325";
+    for(const y of [347,1349]){
+      ctx.fillStyle="#bcb8ac";ctx.beginPath();ctx.arc(44,y,14,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle="#635442";ctx.beginPath();ctx.arc(43,y+2,11,0,Math.PI*2);ctx.fill();
+    }
+    ctx.fillStyle="#222325";
   }
   if (medical) {
     let y = 171;
@@ -226,7 +244,9 @@ function printPage(ctx, ref, index, page) {
     if (line) ctx.fillText(line, 105 + col * 515, 460 + row * leading, columns === 1 ? 990 : 470);
   });
   ctx.fillRect(105, 1553, 990, 1);
-  ctx.font = "23px monospace"; ctx.fillText("CONFIDENTIAL", 105, 1599); ctx.fillText(ref + "  /  0" + (index + 1), 914, 1599);
+  ctx.font = "23px monospace"; ctx.save();ctx.translate(106,1596);ctx.rotate(-.027);
+  ctx.strokeStyle=ctx.fillStyle="#813e32ce";ctx.lineWidth=2;ctx.strokeRect(-8,-25,188,37);
+  ctx.fillText("CONFIDENTIAL",0,0);ctx.restore(); ctx.fillText(ref + "  /  0" + (index + 1), 914, 1599);
 }
 export function paint(canvas, ref, index, page, reverse, light, uv, reveal) {
   canvas.width = 1200;

@@ -7,13 +7,8 @@ import {
   sourceHeight,
 } from "./fixtures.js";
 
-const response = await fetch(new URL("./shadows.bin", import.meta.url));
-if (!response.ok) throw Error("Missing panel shadows");
-const samples = new Uint16Array(
-  await new Response(
-    response.body.pipeThrough(new DecompressionStream("gzip")),
-  ).arrayBuffer(),
-);
+import { bakedLighting } from "./lightData.js";
+const samples = new Uint16Array((await bakedLighting)[0]);
 if (samples.length !== panels.length * depthResolution ** 2)
   throw Error("Invalid panel depth array");
 export const layers = new T.DataArrayTexture(
@@ -31,7 +26,7 @@ const fixtures = panels.map(([x, z]) => new T.Vector3(x, sourceHeight, z));
 const colors = panels.map(([x, z, intensity, tint]) => {
   const color = new T.Color();
   connect(roomAt(x, z), (on) =>
-    color.set(tint).multiplyScalar(on ? intensity : 0),
+    color.set(tint).lerp(new T.Color(0xf5f6ef),.38).multiplyScalar(on ? intensity * 1.12 : 0),
   );
   return color;
 });

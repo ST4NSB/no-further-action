@@ -5,11 +5,11 @@ try {
  await p.click('#start-game'); await p.waitForFunction(() => document.pointerLockElement);
  await p.evaluate(() => {office.camera.position.set(7.03,1.58,-1.15); office.camera.rotation.set(-0.47,0,0); office.render();});
  await p.mouse.down(); await p.mouse.up(); await p.waitForFunction(() => office.state === 'pc');
- await p.evaluate(() => office.computer.click(50,162));
+ await p.evaluate(() => office.computer.click(40,100));
  assert.equal(await p.evaluate(() => office.computer.info.app),'Email');
  await p.evaluate(() => office.render(true)); await p.screenshot({path:'qa-phase4-induction.png'});
  await p.evaluate(() => office.computer.click(700,205)); await p.evaluate(() => office.render(true)); await p.screenshot({path:'qa-phase4-daily.png'});
- await p.evaluate(() => office.computer.click(40,315)); await p.evaluate(() => office.computer.click(700,205)); await p.evaluate(() => office.render(true)); await p.screenshot({path:'qa-phase4-reply.png'});
+ await p.evaluate(() => office.computer.click(40,205)); await p.evaluate(() => office.computer.click(700,205)); await p.evaluate(() => office.render(true)); await p.screenshot({path:'qa-phase4-reply.png'});
  await p.evaluate(() => {office.computer.click(769,24); office.computer.click(49,56); office.computer.click(160,122);});
  await p.keyboard.type('0261'); await p.keyboard.press('Enter'); await p.evaluate(() => office.render(true)); await p.screenshot({path:'qa-phase4-record.png'});
  await p.click('#leave'); await p.waitForFunction(() => office.state === 'walk');

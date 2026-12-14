@@ -1,8 +1,9 @@
+import "./lightData.js";
 import { updateWeather } from "./weather.js";
 import { inspect, closeInspection, inspectionKey, facingDocument, showHeld } from "./inspection.js";
 import { uvPickupAt, collectUV, toggleUV, updateUV, uvState } from "./uv.js";
 import { settings, setSetting } from "./settings.js";
-import { updateVolume } from "./sound.js";
+import { updateVolume, reviewSound, torchSound } from "./sound.js";
 import { layers } from "./panelLight.js";
 import { transport, lightAt } from "./transport.js";
 import { powered, channels } from "./circuits.js";
@@ -62,6 +63,7 @@ function updateObjective() {
     : ["Turn on the office lights.", "Go to your workstation — Desk 05.", "Switch on your computer."][objectiveStage];
 }
 shift.subscribe(updateObjective);
+shift.subscribe(reviewSound);
 updateObjective();
 function facingExit() {
   if (!shift.canLeave) return false;
@@ -192,7 +194,7 @@ function focusScreen() {
 }
 function enter() {
   objectiveStage = 3; updateObjective();
-  computer.refresh();
+  computer.start();
   if (!powered("crt")) toggleLights("crt");
   velocity.set(0, 0, 0);
   keys.clear();
@@ -270,7 +272,14 @@ view.onclick = (e) => {
   const target = state === "walk" && documentTarget();
   if (state === "walk" && facingExit()) endShift();
   else if (wall) flip(wall);
-  else if (state === "walk" && facingUV()) { collectUV(); showHeld(true); clickSound(); dirty = true; }
+  else if (state === "walk" && facingUV()) {
+    if (collectUV()) {
+      const notice = $("#torch-notice");
+      notice.hidden = false;
+      setTimeout(() => (notice.hidden = true), 6000);
+    }
+    showHeld(true); clickSound(); dirty = true;
+  }
   else if (target) examine(target);
   else if (state === "walk" && canUse()) enter();
   else if (state === "pc") {
@@ -299,7 +308,7 @@ window.onkeydown = (e) => {
   } else if (state === "walk") {
     if (e.key === "Escape") { e.preventDefault(); pause(); releasePointer(); return; }
     if (e.code === "KeyL" && !e.repeat) return examine(e.code);
-    if (e.code === "KeyF" && !e.repeat) { if (toggleUV()) dirty = true; }
+    if (e.code === "KeyF" && !e.repeat) { if (toggleUV()) { torchSound(uvState().enabled); dirty = true; } }
     keys.add(e.code);
   }
 };
@@ -313,7 +322,12 @@ view.onwheel = (e) => {
 let weatherFrame = 0;
 function tick(t) {
   updateWeather(t * 0.001);
-  if (!document.hidden && t >= weatherFrame) { dirty = true; weatherFrame = t + 100; }
+  if (!document.hidden && t >= weatherFrame) {
+    // The simulation clock always runs. Only schedule weather-only redraws
+    // when the west window wall can contribute pixels.
+    dirty ||= camera.layers.isEnabled(4);
+    weatherFrame = t + 1000/30;
+  }
   const dt = Math.min(0.05, (t - last) / 1000);
   last = t;
   if (state === "walk") {
@@ -340,7 +354,7 @@ function tick(t) {
   if (state === "pc" && computer.tick()) dirty = true;
   if (dirty) {
     if (state === "inspect") updateUV();
-    ambience(camera.position);
+    ambience(camera.position,camera.rotation.y);
     render(state === "pc");
     dirty = false;
   } else if (state === "walk" || state === "menu") refine();

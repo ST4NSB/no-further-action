@@ -89,12 +89,9 @@ function cap(k) {
   // Successive rings define the flared bottom skirt, shoulder, and dish.
   const rings = [
     [0, 0.0001],
-    [0.0014, 0],
     [0.01, 0.00135],
     [0.0115, 0.00184],
     [0.012, 0.0026],
-    [0.01184, 0.0032],
-    [0.01135, 0.0054],
     [0.0111, 0.0076],
   ];
   for (const [h, inset] of rings) {
@@ -104,8 +101,8 @@ function cap(k) {
     for (let corner = 0; corner < 4; corner++) {
       const dx = corner === 0 || corner === 3 ? 1 : -1,
         dz = corner < 2 ? 1 : -1;
-      for (let j = 0; j <= 3; j++) {
-        const a = (corner + j / 3) * Math.PI * 0.5;
+      for (let j = 0; j <= 2; j++) {
+        const a = (corner + j / 2) * Math.PI * 0.5;
         const u = (x - r) * dx + r * Math.cos(a),
           v = (z - r) * dz + r * Math.sin(a);
         path.push([
@@ -117,12 +114,13 @@ function cap(k) {
     }
   }
   const index = [];
-  for (let i = 16; i < path.length; i++) {
-    const j = i % 16 === 15 ? i - 15 : i + 1;
-    index.push(i - 16, i, j, j, j - 16, i - 16);
+  const stride=path.length/rings.length;
+  for(let i=stride;i<path.length;i++){
+    const j=(i+1)%stride ? i+1 : i+1-stride;
+    index.push(i-stride,i,j,j,j-stride,i-stride);
   }
-  const end = path.length - 16;
-  for (let j = 1; j < 15; j++) index.push(end, end + j + 1, end + j);
+  const end=path.length-stride;
+  for(let j=1;j<stride-1;j++) index.push(end,end+j+1,end+j);
   const g = new T.BufferGeometry();
   g.setIndex(index);
   g.setAttribute("position", new T.Float32BufferAttribute(path.flat(), 3));
@@ -307,13 +305,13 @@ export function phone(angle = 0.24) {
       pts.push(
         new T.Vector3(
           -0.154 + 0.007 * Math.cos(a) - 0.018 * Math.sin(t * Math.PI),
-          0.005 + 0.007 * Math.sin(a),
+          0.006 + 0.007 * Math.sin(a),
           0.12 - 0.211 * t,
         ),
       );
     }
     place(
-      new T.TubeGeometry(new T.CatmullRomCurve3(pts), 300, 0.0021, 6, false),
+      new T.TubeGeometry(new T.CatmullRomCurve3(pts), 230, 0.0021, 5, false),
       ink,
       0,
       0,

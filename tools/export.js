@@ -1,4 +1,4 @@
-﻿// Build the actual static scene in a disposable browser. The baker receives
+// Build the actual static scene in a disposable browser. The baker receives
 // world-space triangles and linear diffuse reflectance, never browser state.
 import { scene } from "../geometry.js";
 import { build } from "../office.js";

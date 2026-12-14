@@ -3,10 +3,8 @@ import * as T from "three";
 
 // Each independently switched source group occupies one 96-slice slab.
 const depth = 96 * channels.length;
-const response = await fetch(new URL("./irradiance.bin", import.meta.url));
-if (!response.ok) throw Error("Missing irradiance bake");
-const decoded = response.body.pipeThrough(new DecompressionStream("gzip"));
-const bytes = new Uint8Array(await new Response(decoded).arrayBuffer());
+import { bakedLighting } from "./lightData.js";
+const bytes = new Uint8Array((await bakedLighting)[1]);
 if (bytes.length !== 224 * 144 * depth * 3)
   throw Error("Invalid irradiance volume");
 // Combine the seven source slabs only on a switch change. Exact integer
@@ -91,15 +89,18 @@ export const shade = `
  float visibility=exp(-1.85*contact-1.42*broad);
  vec3 indirect=irradianceAt(wp+geometric*.119,N);
  reflectedLight.indirectDiffuse*=visibility*mix(.18,1.,ceiling);
- reflectedLight.indirectDiffuse+=material.diffuseColor*vec3(.012,.015,.013)*ceiling*visibility;
- reflectedLight.indirectDiffuse+=material.diffuseColor*indirect*mix(.54,1.,visibility)*1.64;
+ reflectedLight.indirectDiffuse+=material.diffuseColor*vec3(.027,.027,.028)*ceiling*visibility;
+ reflectedLight.indirectDiffuse+=material.diffuseColor*indirect*mix(.48,1.,visibility)*1.96;
+ // Narrow spill from the maintained exit luminaire.
+ vec3 signDelta=wp-vec3(0.,2.49,5.75);
+ reflectedLight.indirectDiffuse+=material.diffuseColor*vec3(.009,.058,.024)*exp(-dot(signDelta,signDelta)*8.)*visibility;
  // Diffuse spill on the acoustic tile bordering each fluorescent housing.
  if(wp.y>2.65){
  vec2 bay=floor(wp.xz/vec2(4.,3.));
  vec2 delta=abs(wp.xz-bay*vec2(4.,3.)-vec2(2.,1.5));
  float gap=length(max(delta-vec2(.55,.23),vec2(0.)));
  bool on=!(bay.x==0.&&bay.y>=0.||bay.x== -2.&&bay.y==0.||bay.x== -1.&&bay.y== -1.);
- if(on) reflectedLight.indirectDiffuse+=material.diffuseColor*vec3(.7,.95,.81)*ceiling*.17*exp(-gap*4.2)*smoothstep(2.65,2.95,wp.y);
+ if(on) reflectedLight.indirectDiffuse+=material.diffuseColor*vec3(.89,.95,.91)*ceiling*.17*exp(-gap*4.2)*smoothstep(2.65,2.95,wp.y);
  }
  // Reflect the luminous rectangle in brushed metal, glass and varnish.
  // The footprint grows with both roughness and distance to the light.
@@ -116,7 +117,7 @@ export const shade = `
  vec2 delta=max(p-vec2(.55,.23),vec2(0.))/spread;
  float lobe=exp(-dot(delta,delta))/(1.+spread*spread*9.);
  vec3 fresnel=mix(material.specularColor,vec3(1.),pow(clamp(1.-dot(N,viewRay),0.,1.),5.));
- vec3 tint=bay.x>0.?vec3(1.,.845,.62):vec3(.78,1.,.89);
+ vec3 tint=bay.x>0.?vec3(1.,.91,.79):vec3(.91,1.,.95);
  float open=texture(density,coord+.48*R/vec3(28.8,4.,12.8)).r;
  reflectedLight.indirectSpecular+=tint*fresnel*lobe*1.08*exp(-open*7.)*smoothstep(.1,.35,R.y);
  }

@@ -1,4 +1,4 @@
-﻿import * as T from "three";
+import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import {
   box,
@@ -134,15 +134,7 @@ export function casing(cream, plastic) {
     box(plastic, i * 0.024, 0.854, 0.157, 0.019, 0.012, 0.008, 0.003);
   cyl(dark, 0.186, 0.861, 0.156, 0.018, 0.003, Math.PI / 2);
   cyl(trim, 0.186, 0.861, 0.154, 0.019, 0.005, Math.PI / 2);
-  cord(
-    dark,
-    0.004,
-    [0.06, 1, -0.315],
-    [0.076, 0.817, -0.349],
-    [0.018, 0.769, -0.306],
-    [-0.275, 0.769, -0.278],
-    [-0.4, 0.74, -0.31],
-  );
+  for(const s of [-1,1]) box(trim,s*.065,.958,-.325,.034,.021,.017,.003);
 }
 export function speakers(plastic) {
   for (let s of [-1, 1]) {
@@ -163,7 +155,7 @@ export function speakers(plastic) {
       [x, 0.79, -0.046],
       [x, 0.764, -0.131],
       [s * 0.23, 0.764, -0.211],
-      [s * 0.124, 0.766, -0.292],
+      [s * .124,.764,-.25], [s*.096,.785,-.312], [s*.096,.945,-.342], [s*.096,.969,-.32],
     );
   }
 }

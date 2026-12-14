@@ -177,7 +177,7 @@ const bark = new T.MeshStandardMaterial({
     }
   }),
 });
-const pot = new T.MeshStandardMaterial({ color: 0x706055, roughness: 0.46 });
+const pot = new T.MeshStandardMaterial({ color: 0x806954, roughness: 0.62 });
 const leaves = [0x618443, 0x778749, 0x476632, 0x97a15e].map(
   (color) =>
     new T.MeshStandardMaterial({
@@ -204,6 +204,12 @@ const leaves = [0x618443, 0x778749, 0x476632, 0x97a15e].map(
           c.fillStyle = i % 4 ? "#ece38319" : "#60422c73";
           c.fillRect(x, y, 1 + (i % 4), 1 + (i % 8));
         }
+          for(let i=0;i<31;i++){
+            const y=15+i*16+3*Math.sin(i*81);
+            c.strokeStyle=i%3?"#34421e42":"#fff7b438";
+            c.beginPath(); c.moveTo(6,y+25);c.quadraticCurveTo(45,y+10,64,y);
+            c.quadraticCurveTo(90,y+7,122,y+27);c.stroke();
+          }
         c.fillStyle = "#806034";
         c.fillRect(0, 0, w, 11);
         for (let i = 0; i < 170; i++) {
@@ -266,7 +272,7 @@ export function palm(x, z) {
         g,
         [0x412f1a, 0x211d16, 0x5a3925, 0x6c563b][i % 4],
         r * Math.cos(a),
-        0.424 + 0.007 * Math.sin(a * 7),
+        0.429 + 0.006 * Math.sin(a * 7),
         r * Math.sin(a),
         0.4,
         a,
@@ -313,7 +319,7 @@ export function palm(x, z) {
                 const w =
                   (0.032 + 0.007 * Math.cos(seed + i * 73)) *
                   Math.sin(Math.PI * (0.09 + 0.91 * t)) ** 0.61;
-                const a = angle - t * f * 0.96;
+                const a = angle - t * f * 1.04;
                 p.setXYZ(
                   k,
                   Math.cos(a) * t * len,

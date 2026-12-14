@@ -87,6 +87,7 @@ export function files(x, z, n, references) {
       box(nickel, px, y - 0.03, z + 0.342, 0.012, 0.015, 0.059, 0.003);
     }
     box(nickel, x, y - 0.03, z + 0.372, 0.186, 0.018, 0.016, 0.005);
+    for(const dx of [-.087,.087]) cyl(black,x+dx,y-.03,z+.382,.003,.003,Math.PI/2);
     if (i === n - 1) {
       cyl(nickel, x + 0.293, y + 0.103, z + 0.315, 0.016, 0.015, Math.PI / 2);
       box(black, x + 0.293, y + 0.103, z + 0.323, 0.003, 0.014, 0.002);
@@ -105,7 +106,7 @@ export function chair(x, z, a, aisle = false) {
 }
 const smoked = new T.MeshStandardMaterial({
   color: 0x252e2e,
-  roughness: 0.095,
+  roughness: 0.145,
 });
 function monitor(screen, deskX, deskZ) {
   contact(0, 0.761, 0, 0.81, 0.68);
@@ -130,7 +131,7 @@ function monitor(screen, deskX, deskZ) {
     for (let i = 0; i < p.count; i++)
       p.setZ(
         i,
-        0.003 *
+        0.005 *
           (1 - (p.getX(i) / 0.201) ** 2) *
           (1 - (p.getY(i) / 0.1515) ** 2),
       );
@@ -149,30 +150,70 @@ mat.color.setHex(0x8aa1b3);
 const michaelReminder = new T.MeshStandardMaterial({map: texture(600, 450, c => {
   c.fillStyle = "#eee2a6"; c.fillRect(0, 0, 600, 450);
   c.fillStyle = "#273448"; c.font = '72px "Segoe Print", cursive';
-  ["Ask Ann about", "restroom lock", "again."].forEach((line, i) => c.fillText(line, 34, 105 + i * 120));
+  ["Ask Ann about", "restroom lock", "again."].forEach((line, i) => {
+    c.save(); c.translate(35+i*6,110+i*120); c.rotate([-.028,.017,-.036][i]);
+    c.fillText(line,0,0,535); c.restore();
+  });
 }), roughness: 0.9, side: T.DoubleSide});
+// Local equipment coordinates rotate with each device. Keep the two desk
+// penetrations fixed, and separate the supported runs from hanging loops.
+function wiring(skew,yaw,phoneYaw) {
+  function rotated(x,y,z,a) {
+    return [x*Math.cos(a)+z*Math.sin(a),y,z*Math.cos(a)-x*Math.sin(a)];
+  }
+  for(const x of [-.424,.049]){
+    cyl(black,x,.761,-.31,.034,.002);
+    cyl(rail,x,.762,-.31,.03,.002);
+    cyl(black,x,.763,-.31,.019,.002);
+  }
+  // Mouse rotates around its own centre before the pad transform.
+  const tip=rotated(0,.778,-.055,-.09+skew*.074);
+  const start=rotated(.36+skew*.037+tip[0],.778,.302+tip[2],.03*skew);
+  cord(rail,.0023,start,[start[0],.77,.212],[.364,.764,.145],[.36,.763,.026],
+    [.363,.763,-.108],[.294,.763,-.193],[.17,.763,-.248],[.069,.764,-.291],[.057,.763,-.309],[.057,.731,-.31]);
+  cord(black,.0028,rotated(-.11,.784,.234,.059*skew),[-.145,.766,.195],[-.213,.763,.157],
+    [-.321,.763,.11],[-.374,.763,.015],[-.368,.763,-.16],[-.412,.764,-.285],[-.417,.764,-.31],[-.417,.73,-.31]);
+  const jack=rotated(.066,.804,-.108,phoneYaw);
+  cord(rail,.0026,[-.675+jack[0],jack[1],.015+jack[2]],[-.625,.767,-.14],
+    [-.552,.763,-.188],[-.457,.763,-.271],[-.435,.764,-.309],[-.435,.733,-.31]);
+  for(const s of [-1,1]){
+    const plug=rotated(s*.065,.958,-.321,yaw);
+    cord(black,.0038,plug,[plug[0],.94,plug[2]-.033],[plug[0],.834,-.37],
+      [.05+s*.025,.773,-.343],[.045+s*.007,.766,-.318],[.045+s*.007,.732,-.318]);
+  }
+  // Rear sockets, power rail and telephone termination on the modesty panel.
+  box(rail,-.15,.502,-.338,.63,.089,.036,.006);
+  for(const x of [-.435,-.283,.052]){
+    box(cream,x,.502,-.315,.067,.067,.013,.004);
+    box(black,x,.502,-.29,.032,.03,.044,.004);
+  }
+  cord(rail,.0026,[-.435,.733,-.31],[-.44,.625,-.245],[-.435,.502,-.271]);
+  cord(black,.0038,[.052,.732,-.318],[.106,.615,-.243],[.052,.502,-.271]);
+  for(const [x,z,y,port] of [[-.417,-.31,.425,-.713],[.057,-.31,.47,-.66],[.038,-.318,.524,-.706],[-.283,-.27,.556,-.655]]){
+    const power=x===-.283;
+    box(rail,port,y,-.264,.029,.022,.033,.003);
+    cord(black,power?.004:.003,[x,power?.502:.73,z],[x-.027,power?.459:.67,-.239],
+      [-.41,y-.074,-.228],[-.543,y-.045,-.299],[port,y,-.297],[port,y,-.276]);
+  }
+}
+
 export function desk(x, z, screen, v, privateRoom = false) {
   const number = workstationNumber(x, z, privateRoom);
   const michael = number === MICHAEL_DESK.number;
   group(x, 0, z, 0, () => {
     block(0, 0, 1.97, 0.91);
     if (number) {
-      // A high-contrast directory plate above the partition can be read from the aisle.
-    const badge = new T.MeshStandardMaterial({
-      roughness: 0.7,
-      map: texture(512, 192, (c) => {
-        c.fillStyle = "#eae6d5";
-        c.fillRect(0, 0, 512, 192);
-        c.fillStyle = "#16282c";
-        c.textAlign = "center";
-        c.font = "bold 150px Arial";
-        c.fillText(number, 256, 150);
-      }),
-    });
-    box(0x293d3d, 0.53, 2.00, -0.45, 0.63, 0.25, 0.035, 0.004);
-    place(new T.PlaneGeometry(0.61, 0.23), badge, 0.53, 2.00, -0.429);
-    place(new T.PlaneGeometry(0.61, 0.23), badge, 0.53, 2.00, -0.471, 0, Math.PI);
-    box(0x293d3d, 0.53, 1.73, -0.45, 0.025, 0.52, 0.025);
+      // A folded channel clips directly to the top rail. Both inserts face the aisle.
+      const badge=new T.MeshStandardMaterial({roughness:.54,map:texture(384,192,c=>{
+        c.fillStyle="#ece7d6"; c.fillRect(0,0,384,192);
+        c.fillStyle="#193339";c.font="bold 158px Arial";c.textAlign="center";c.fillText(number,192,151);
+      })});
+      for(const side of [-1,1]){
+        const mount=side>0&&Math.abs(x)>4?-.154:side>0?-.418:-.498;
+        box(metal,.55,1.547,mount,.264,.141,.018,.004);
+        place(new T.PlaneGeometry(.247,.124),badge,.55,1.547,mount+side*.0095,0,side<0?Math.PI:0);
+        for(const x of [.443,.657]) cyl(metal,x,1.547,mount+side*.01,.004,.003,Math.PI/2);
+      }
     }
     contact(0, 0, 0, 3.3, 1.85);
     box(oak, 0, 0.73, 0, 1.97, 0.06, 0.9, 0.008);
@@ -274,54 +315,16 @@ export function desk(x, z, screen, v, privateRoom = false) {
     detailsAtDesk(x, z, screen);
     const skew = screen ? 0 : Math.sin(x * 63 + z * 14);
     group(0, 0, 0, 0.059 * skew, () => keyboard(!!screen));
-    group(0, 0, 0, screen ? 0 : (v - 0.5) * 0.41, () => monitor(screen, x, z));
-    // Display lead follows the rear edge down to the tower's rear ports.
-    cord(black, 0.0035, [-0.06, 0.99, -0.16], [-0.08, 0.87, -0.24],
-      [-0.18, 0.77, -0.30], [-0.40, 0.75, -0.31], [-0.57, 0.67, -0.29],
-      [-0.68, 0.53, -0.255]);
-    phone(0.208 + 0.095 * skew);
-    cord(
-      rail,
-      0.003,
-      [-0.718, 0.796, -0.076],
-      [-0.654, 0.766, -0.116],
-      [-0.571, 0.765, -0.18],
-      [-0.455, 0.761, -0.325],
-      [-0.433, 0.723, -0.334],
-    );
-    for (const x of [-0.424, 0.049]) {
-      cyl(black, x, 0.761, -0.31, 0.034, 0.002);
-      cyl(rail, x, 0.762, -0.31, 0.03, 0.002);
-      cyl(black, x, 0.763, -0.31, 0.017, 0.002);
-    }
-    group(0, 0, 0, 0.03 * skew, () => {
-      box(0x171b21, 0.37, 0.762, 0.301, 0.22, 0.004, 0.228, 0.002);
-      box(mat, 0.37, 0.765, 0.301, 0.218, 0.002, 0.226, 0.001);
+    const yaw = screen ? 0 : (v - .5) * .41;
+    group(0,0,0,yaw,()=>monitor(screen,x,z));
+    const phoneYaw=.208+.095*skew;
+    phone(phoneYaw);
+    group(0,0,0,.03*skew,()=>{
+      box(0x171b21,.37,.762,.301,.22,.004,.228,.002);
+      box(mat,.37,.765,.301,.218,.002,.226,.001);
       deskMouse(skew);
-      cord(
-        rail,
-        0.003,
-        [0.366 + skew * 0.037, 0.778, 0.25],
-        [0.4, 0.77, 0.1],
-        [0.34, 0.77, -0.15],
-        [0.195, 0.769, -0.275],
-        [0.067, 0.767, -0.31],
-        [0.045, 0.744, -0.305],
-        [-0.25, 0.70, -0.29],
-        [-0.56, 0.61, -0.28],
-        [-0.66, 0.48, -0.255],
-      );
     });
-    cord(
-      black,
-      0.004,
-      [0, 0.78, 0.246],
-      [-0.22, 0.767, 0.181],
-      [-0.37, 0.77, -0.1],
-      [-0.41, 0.7, -0.31],
-      [-0.57, 0.59, -0.29],
-      [-0.71, 0.43, -0.255],
-    );
+    wiring(skew,yaw,phoneYaw);
     // Keep his phone, keyboard and pickup clear; files sit behind the in-tray.
     if (michael) {
       place(new T.PlaneGeometry(0.25, 0.19), michaelReminder, -0.82, 0.766, -0.25, -Math.PI / 2, 0, -0.04);

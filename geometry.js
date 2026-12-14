@@ -22,11 +22,11 @@ import { scanned } from "./materials.js";
 export function surface(color, style, scale = 1) {
   if (style !== "tile") return scanned(color, style, scale);
   const map = texture(512, 512, (c, w, h) => {
-    c.fillStyle = "#efece5";
+    c.fillStyle = "#eeeae0";
     c.fillRect(0, 0, w, h);
     for (let i = 0; i < 14000; i++) {
       c.fillStyle = rand() < 0.4 ? "#5e574b" : "#b8b2a1";
-      c.fillRect(rand() * w, rand() * h, rand() * 2, rand() * 3);
+      c.fillRect(rand() * w, rand() * h, rand() * 1.65, rand() * 2.3);
     }
   });
   return new T.MeshStandardMaterial({
@@ -81,7 +81,7 @@ export function place(g, m, x, y, z, rx = 0, ry = 0, rz = 0) {
   }
   const solid = g.type === "BoxGeometry" || g.type === "RoundedBoxGeometry";
   const face = g.constructor === T.BoxGeometry ? g.parameters : null;
-  if (face && m.isMeshStandardMaterial && !m.transparent) {
+  if (face && m.isMeshStandardMaterial && !m.transparent && !m.userData.plaster) {
     const { width: w, height: h, depth: d } = face;
     const dim = new T.BufferAttribute(
       new Float32Array(g.attributes.position.count * 2),
@@ -91,6 +91,15 @@ export function place(g, m, x, y, z, rx = 0, ry = 0, rz = 0) {
       dim.setXY(i, i < 8 ? d : w, i >= 8 && i < 16 ? d : h);
     g.setAttribute("faceDims", dim);
     m.userData.rolled = true;
+  }
+  // Project plaster in metres so corners and short returns share the wall scale.
+  if (face && m.userData.plaster) {
+    const {position, normal, uv} = g.attributes;
+    for (let i=0; i<position.count; i++) {
+      const pt = new T.Vector3().fromBufferAttribute(position,i)
+        .applyEuler(new T.Euler(rx,ry,rz,"ZYX")).add(new T.Vector3(x,y,z)).applyMatrix4(frame);
+      uv.setXY(i, (pt.x+pt.z)/2.4, (normal.getY(i) ? pt.z : pt.y)/2.4);
+    }
   }
   g.rotateX(rx);
   g.rotateY(ry);
@@ -104,7 +113,7 @@ export function place(g, m, x, y, z, rx = 0, ry = 0, rz = 0) {
 export function box(m, x, y, z, w, h, d, r = 0, rx = 0, ry = 0, rz = 0) {
   place(
     r
-      ? new RoundedBoxGeometry(w, h, d, r > 0.018 ? 4 : r > 0.004 ? 2 : 1, r)
+      ? new RoundedBoxGeometry(w, h, d, r > 0.025 ? 3 : r > 0.007 ? 2 : 1, r)
       : new T.BoxGeometry(w, h, d),
     m,
     x,
@@ -117,7 +126,7 @@ export function box(m, x, y, z, w, h, d, r = 0, rx = 0, ry = 0, rz = 0) {
 }
 export function cyl(m, x, y, z, r, h, rx = 0, rz = 0, b = r) {
   place(
-    new T.CylinderGeometry(r, b, h, r > 0.025 ? 48 : 20),
+    new T.CylinderGeometry(r, b, h, r > 0.05 ? 40 : r > 0.016 ? 24 : r > 0.006 ? 14 : 10),
     m,
     x,
     y,
@@ -131,9 +140,9 @@ export function cord(m, r, ...p) {
   place(
     new T.TubeGeometry(
       new T.CatmullRomCurve3(p.map((a) => new T.Vector3(...a))),
-      r < 0.002 ? 14 : 24,
+      Math.min(32, Math.max(10, (p.length - 1) * 4)),
       r,
-      r > 0.006 ? 12 : 7,
+      r > 0.006 ? 10 : 6,
       false,
     ),
     m,
@@ -231,15 +240,15 @@ function pack(parts, m) {
 export function batch() {
   for (let [m, gs] of buckets) {
     const groups = new Map();
-    const split =
-      !m.transparent &&
-      gs.reduce(
+    const total = gs.reduce(
         (n, g) => n + (g.index?.count || g.attributes.position.count),
         0,
-      ) > 105000;
+      );
+    const split = !m.transparent && total > 105000;
+    const deep = split && total > 270000;
     for (const g of gs) {
       const region = split
-        ? Math.floor((g.attributes.position.getX(0) + 8) / 6)
+        ? Math.floor((g.attributes.position.getX(0) + 8) / 6) * 10 + (deep ? Math.floor((g.attributes.position.getZ(0)+6)/4) : 0)
         : 0;
       if (!groups.has(region)) groups.set(region, []);
       groups.get(region).push(g);
@@ -254,6 +263,8 @@ export function batch() {
         const { min, max } = g.boundingBox;
         return Math.max(max.x - min.x, max.y - min.y, max.z - min.z) < 0.17;
       });
+      mesh.geometry.computeBoundingBox();
+      mesh.userData.staticBox = mesh.geometry.boundingBox;
       scene.add(mesh);
     }
   }

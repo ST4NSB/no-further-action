@@ -187,6 +187,7 @@ try {
     await page.mouse.click(550 + (x - 400) * 0.8125, 325 + (y - 300) * 0.8125);
   }
   if (await page.evaluate(() => !!office.computer.shift)) {
+    await page.evaluate(() => office.computer.click(769,24));
     await click(49, 56);
     if ((await page.evaluate(() => office.computer.info.app)) !== "Records")
       throw Error("Records did not open");

@@ -100,16 +100,24 @@ scene.add(spill, spill.target);
 export function lighting() {
   const done = new Set();
   const field = bake();
+  // Share the same GPU programs across painted, textured and solid props.
+  // A neutral texel preserves untextured albedo and roughness.
+  const neutral = new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);
+  neutral.needsUpdate = true;
   scene.traverse((o) => {
     const m = o.material;
     if (!m?.isMeshStandardMaterial || done.has(m)) return;
     done.add(m);
-    const rolled = m.userData.rolled;
+    const rolled = !m.transparent && !m.userData.worn && !m.userData.floor;
+    if (rolled) {
+      m.defaultAttributeValues = {faceDims:[0,0]};
+      m.map ??= neutral;
+      if (m.bumpMap || m.normalMap) m.roughnessMap ??= neutral;
+    }
+    const finish = rolled && !m.bumpMap && !m.normalMap && !m.emissiveMap;
     m.customProgramCacheKey = () =>
-      (m.userData.worn ? "plaster" : m.userData.finish ? "finish" : "office") +
-      (m.userData.ior ? "-vessel" : "") +
-      (rolled ? "-edges" : "") +
-      (m.userData.floor ? "-floor" : m.userData.fabric ? "-cloth" : "");
+      m.userData.worn ? "plaster" : m.userData.floor ? "floor" :
+      m.userData.ior ? "vessel" : rolled ? "edges" : "office";
     m.onBeforeCompile = (s) => {
       const varyings =
         "varying vec3 wp;\n" + (rolled ? "varying vec2 vFaceUV,vDims;\n" : "");
@@ -169,19 +177,21 @@ export function lighting() {
        float nap=tile>.5?abs(viewDir.x):abs(viewDir.z);
        float joint=1.-smoothstep(.0,.004,min(distToJoint.x,distToJoint.y));
        joint*=clamp(.004/max(.0001,max(fwidth(grid.x),fwidth(grid.y))),0.,1.);
-       diffuseColor.rgb*=1.06+.14*tile+.16*nap-.22*joint;
+       diffuseColor.rgb*=1.08+.085*tile+.14*nap-.26*joint;
        `,
         );
-      if (m.userData.fabric)
-        s.fragmentShader = s.fragmentShader.replace(
+      if (m.normalMap && rolled) {
+        s.uniforms.napStrength = {value: m.userData.fabric ? 1 : 0};
+        s.fragmentShader = "uniform float napStrength;\n"+s.fragmentShader.replace(
           "#include <opaque_fragment>",
           `
        float sheen=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
-       outgoingLight+=sheen*(.25*reflectedLight.indirectDiffuse+vec3(.005,.007,.008)*(.02+.98*ceiling));
+       outgoingLight+=napStrength*sheen*(.25*reflectedLight.indirectDiffuse+vec3(.005,.007,.008)*(.02+.98*ceiling));
        #include <opaque_fragment>`,
         );
+      }
       if (m.userData.worn) patina(s);
-      else if (m.userData.finish) finishWear(s, m.userData.finish);
+      else if (finish) finishWear(s, m.userData.finish || 0);
     };
   });
 }
@@ -200,6 +210,7 @@ export function reflections() {
   black.needsUpdate = true;
 
   const probe = new T.CubeCamera(0.08, 60, cube);
+  probe.layers.enable(4);
   probe.position.set(-0.42, 1.53, 0.92);
   refreshProbe = () => {
     scene.environment = black;
@@ -217,6 +228,32 @@ export function reflections() {
     if (item.userData.restroom) item.camera.layers.enable(2);
   }
   scene.environmentIntensity = 0.56;
+  installBatchCulling();
+}
+
+// Test tight world boxes for the static, already transformed batches.
+// A secondary camera builds its own list, so always restore visibility.
+function installBatchCulling() {
+  const batches=scene.children.filter(o=>o.userData.staticBox);
+  const views=new T.Frustum(), vp=new T.Matrix4();
+  const doors=[
+    [9.2,15.3,1.2,6,12.58,1.2],
+    [15.3,20,1.2,6,17.35,1.2],
+    [13,20,-6,-1.2,16.3,-1.2],
+  ].map(([x0,x1,z0,z1,x,z])=>({
+    room:new T.Box3(new T.Vector3(x0-.16,-1,z0-.16),new T.Vector3(x1+.16,4,z1+.16)),
+    opening:new T.Box3(new T.Vector3(x-.75,0,z-.12),new T.Vector3(x+.75,2.4,z+.12))
+  }));
+  scene.onBeforeRender=(renderer,scene,eye)=>{
+    if(renderer.shadowMap.needsUpdate)return;
+    views.setFromProjectionMatrix(vp.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));
+    const closed=doors.find(d=>d.room.containsPoint(eye.position)&&!views.intersectsBox(d.opening));
+    for(const mesh of batches){
+      const bounds=mesh.userData.staticBox;
+      mesh.visible=views.intersectsBox(bounds)&&(!closed||closed.room.intersectsBox(bounds));
+    }
+  };
+  scene.onAfterRender=()=>{for(const mesh of batches)mesh.visible=true;};
 }
 const target = new T.WebGLRenderTarget(1, 1, {
   generateMipmaps: true,
@@ -248,8 +285,8 @@ const air = `
  vec4 startMoon=moonMatrix*vec4(eye,1.),endMoon=moonMatrix*vec4(segment,0.);
  vec4 startStreet=streetMatrix*vec4(eye,1.),endStreet=streetMatrix*vec4(segment,0.);
  float phase=pow(max(0.,dot(normalize(segment),normalize(vec3(-16.,3.55,5.)))),5.);
- for(int i=0;i<16;i++){
- float t=(float(i)+jitter)/16.;
+ for(int i=0;i<12;i++){
+ float t=(float(i)+jitter)/12.;
  vec3 at=eye+t*segment;
  float moon=transmitted(moonDepth,startMoon+t*endMoon);
  float beam=transmitted(streetDepth,startStreet+t*endStreet);
@@ -258,14 +295,14 @@ const air = `
  float warm=beam*cone/(1.+dot(d,d)*.34);
  energy+=vec3(.31,.53,.91)*moon*(.00085+.0024*phase);
  energy+=vec3(1.,.51,.19)*warm*.014;
- vec3 bulb=at-vec3(-2.648,1.16,2.117);
+ vec3 bulb=at-vec3(6.48,1.16,-2.36);
  energy+=circuits[1]*vec3(1.,.54,.18)*smoothstep(.0,.08,-bulb.y)*.038/(1.+130.*dot(bulb,bulb));
  vec2 cell=floor(at.xz/vec2(4.,3.));
  vec3 dist=vec3(at.xz-cell*vec2(4.,3.)-vec2(2.,1.5),at.y-2.95);
  float activeLamp=(cell.x==0.&&cell.y>=0.||cell.x== -2.&&cell.y==0.||cell.x== -1.&&cell.y== -1.)?0.:1.;
  energy+=roomPower(at.xz)*activeLamp*vec3(.75,1.,.83)*.016*exp(-2.3*dot(dist,dist));
  }
- return energy*lengthRay/16.;
+ return energy*lengthRay/12.;
  }
  `;
 const fx = new T.ShaderMaterial({
@@ -306,8 +343,8 @@ const fx = new T.ShaderMaterial({
  vec3 c=texture2D(src,v).rgb,halo=vec3(0.);
  vec3 bounce=vec3(0.);
  vec3 mist=reading>.5?vec3(0.):atmosphere(p,grain);
- for(int i=0;i<16;i++){
- float t=(float(i)+.5)/16.;
+ for(int i=0;i<12;i++){
+ float t=(float(i)+.5)/12.;
  vec2 dir=vec2(cos(a),sin(a))/size;
  vec3 q=pos(v+dir*(1.+t*t*min(110.,size.y*.36/-p.z)))-p;
  float d=length(q);
@@ -326,10 +363,10 @@ const fx = new T.ShaderMaterial({
  c=windowView(worldPos,v,c);
  }
  vec3 scatter=textureLod(src,v,5.).rgb;
- c=c*exp(-occ*.235)+halo*.008+max(vec3(0.),scatter-.39)*.07;
+ c=c*exp(-occ*.313)+halo*.01067+max(vec3(0.),scatter-.39)*.07;
  if(reading<.5) c+=textureLod(src,v,6.).rgb*.014;
  if(reading<.5){
- c+=mist+sqrt(max(c,vec3(0.)))*bounce*.031;
+ c+=mist+sqrt(max(c,vec3(0.)))*bounce*.0413;
  vec3 veil=vec3(0.);
  for(int j=2;j<=7;j++){
  float level=float(j);
@@ -341,12 +378,12 @@ const fx = new T.ShaderMaterial({
  c+=veil*vec3(1.05,1.,.88);
  }
  
- c+=reading>.5?vec3(0.):.020*sqrt(max(c,vec3(0.)))*roomPower(worldPos.xz);
- c*=1.47-.43*dot(v-.5,v-.5);
+ c+=reading>.5?vec3(0.):.032*sqrt(max(c,vec3(0.)))*roomPower(worldPos.xz);
+ c*=1.65-.26*dot(v-.5,v-.5);
  c=(c*(2.46*c+.03))/(c*(2.43*c+.59)+.14);
  c=pow(max(c,vec3(0.)),vec3(.46));
 
- gl_FragColor=vec4(c*.986+vec3(.009,.012,.017)+(grain-.5)*.013,sampleWeight);
+ gl_FragColor=vec4(c*.986+vec3(.009,.012,.017)+(grain-.5)*.007,sampleWeight);
  }`,
 });
 post.add(new T.Mesh(new T.PlaneGeometry(2, 2), fx));
@@ -371,14 +408,11 @@ const aa = new T.ShaderMaterial({
       `
  vec2 axis=vUv-.5;
  float radius=dot(axis,axis);
- vec2 uv=.5+axis*(.968+.064*radius);
+ vec2 uv=.5+axis;
  vec3 image=ApplyFXAA(tDiffuse,resolution.xy,uv).rgb;
- vec2 fringe=radius*axis*resolution*1.35;
- image.r=mix(image.r,texture2D(tDiffuse,uv+fringe).r,.55);
- image.b=mix(image.b,texture2D(tDiffuse,uv-fringe).b,.55);
  vec3 avg=.25*(texture2D(tDiffuse,uv+vec2(resolution.x,0.)).rgb+texture2D(tDiffuse,uv-vec2(resolution.x,0.)).rgb+texture2D(tDiffuse,uv+vec2(0.,resolution.y)).rgb+texture2D(tDiffuse,uv-vec2(0.,resolution.y)).rgb);
  image+=.22*clamp(image-avg,vec3(-.12),vec3(.12));
- gl_FragColor=vec4(image*(1.-radius*radius*.32),1.);
+ gl_FragColor=vec4(image*(1.-radius*radius*.14),1.);
  `,
     ),
 });
@@ -439,10 +473,19 @@ export function refine() {
   camera.updateProjectionMatrix();
   return true;
 }
+// The outdoor batch spans the entire block. Its own bounding sphere
+// intersects nearly every view, even when facing the opposite wall.
+const paneBounds = new T.Box3(new T.Vector3(-8.1,.72,-6),new T.Vector3(-7.95,2.8,6));
+const frustum = new T.Frustum(), clip = new T.Matrix4();
 function draw(reading) {
+  camera.updateMatrixWorld();
+  clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+  frustum.setFromProjectionMatrix(clip);
+  if(frustum.intersectsBox(paneBounds)) camera.layers.enable(4);
+  else camera.layers.disable(4);
   fx.uniforms.weatherTime.value = performance.now() * 0.001;
   if (probeDirty) refreshProbe();
-  if (reading) invalidateGlass();
+  // Glass caches already track pose and circuit revisions.
   for (const item of scene.children)
     if (item.userData.restroom)
       item.visible = camera.position.x > 14.1 && camera.position.z > -0.95;

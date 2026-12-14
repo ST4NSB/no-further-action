@@ -1,5 +1,5 @@
 import * as T from "three";
-import { discoverySound } from "./sound.js";
+import { discoverySound, folderSound } from "./sound.js";
 import { scene } from "./geometry.js";
 import { camera } from "./render.js";
 import { channels, connect } from "./circuits.js";
@@ -178,6 +178,7 @@ $("#lookup").onsubmit = (e) => {
     return;
   }
   field.blur();
+  folderSound();
   take(number);
 };
 $("#prev").onclick = () => navigate(-1);

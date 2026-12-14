@@ -1,5 +1,5 @@
 import { icon } from "./pc-icons.js";
-import { recordsUI, recordsKey, emailUI, scrollEmail, startEmailScroll, dragEmailScroll, endEmailScroll, shift } from "./records.js";
+import { recordsUI, recordsKey, emailUI, scrollEmail, startEmailScroll, dragEmailScroll, endEmailScroll, openInstructions, shift } from "./records.js";
 import { desktopApps } from "./desktop.js";
 import { connect } from "./circuits.js";
 import * as T from "three";
@@ -447,7 +447,12 @@ function at(x, y) {
     (l) => x >= l.x && x <= l.x + l.w && y >= l.y && y <= l.y + l.h,
   );
 }
+let started = false;
 export const computer = {
+  start() {
+    if (!started) { started = true; openInstructions(); activate("Email"); }
+    draw();
+  },
   refresh() { draw(); },
   startScroll(x, y) { if (app !== "Email" || !startEmailScroll(x, y)) return false; draw(); return true; },
   dragScroll(y) { if (!dragEmailScroll(y)) return false; draw(); return true; },

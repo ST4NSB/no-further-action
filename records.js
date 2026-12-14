@@ -374,8 +374,6 @@ messages.splice(3, 2, {
   thread: [assignments, michaelUpdate],
 });
 messages.push(
-  {from:"Daniel Foster",to:"All Staff",date:"20 October 2004",subject:"Office printer",body:"Hi all,\n\nThe printer in the main office is jamming again when using the lower paper tray. Please use the upper tray until someone from Information Services has had a look at it.\n\nI've logged a maintenance request.\n\nThanks,\nDaniel"},
-  {from:"Sarah",to:"Johan Lenonian",date:"21 October 2004",subject:"Coffee",body:"Johan,\n\nThere's another tin of coffee in the cupboard above the sink. I bought it yesterday.\n\nHelp yourself if you're working late.\n\nSarah"},
   {from:"Helen Carter",to:"Records Audit and Review",date:"28 September 2004",subject:"Returning case folders",body:"Hi all,\n\nPlease make sure physical case folders are returned to their original cabinet after use.\n\nWe had two folders reported missing last week that were subsequently found on people's desks.\n\nPlease do not leave confidential records unattended overnight.\n\nThanks,\nHelen"},
   {from:"Michael Bennett",to:"Johan Lenonian",date:"6 October 2004",subject:"Friday",body:"Johan,\n\nA few of us are going out after work on Friday. Sarah asked me to see if you wanted to come along.\n\nI know you usually work late, but the offer's there.\n\nMichael"},
   {from:"Michael Bennett",to:"Johan Lenonian",date:"29 September 2004",subject:"Older records",body:"Johan,\n\nHave you noticed any older approved cases appearing in the recent correspondence lists?\n\nI've come across a couple while checking the August records. I'm going through the original files to see whether anything was missed.\n\nLet me know if you've had the same issue.\n\nMichael"}
@@ -384,13 +382,16 @@ const pinned = messages.shift();
 messages.sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
 messages.unshift(pinned);
 let selectedMail = 0, threadIndex = 0, mailOffset = 0, mailLimit = 0, inboxOffset = 0;
+export function openInstructions() { selectedMail = 0; threadIndex = 0; mailOffset = inboxOffset = 0; }
 const mailTrack = { x: 768, y: 225, width: 16, height: 292 };
 const inboxTrack = { x: 233, y: 131, width: 16, height: 396 };
 const inboxLimit = Math.max(0, (messages.length - 1) * 56 - inboxTrack.height);
 let mailDrag = null;
+const arrowSize = 16;
 function scrollThumb(track, offset, limit) {
-  const height = Math.max(24, track.height * track.height / (track.height + limit));
-  return { height, y: track.y + (track.height - height) * (limit ? offset / limit : 0) };
+  const span = track.height - 2 * arrowSize;
+  const height = Math.min(span, Math.max(24, span * track.height / (track.height + limit)));
+  return { height, y: track.y + arrowSize + (span - height) * (limit ? offset / limit : 0) };
 }
 export function scrollEmail(delta, x = 800) {
   if (x < 252) inboxOffset = Math.max(0, Math.min(inboxLimit, inboxOffset + delta));
@@ -401,6 +402,10 @@ export function startEmailScroll(x, y) {
   const limit = track === inboxTrack ? inboxLimit : mailLimit;
   const offset = track === inboxTrack ? inboxOffset : mailOffset;
   if (!limit || x < track.x || x > track.x + track.width || y < track.y || y > track.y + track.height) return false;
+  if (y < track.y + arrowSize || y > track.y + track.height - arrowSize) {
+    scrollEmail(y < track.y + arrowSize ? -56 : 56, track === inboxTrack ? 100 : 800);
+    return true;
+  }
   const thumb = scrollThumb(track, offset, limit);
   mailDrag = {track, grab: y >= thumb.y && y <= thumb.y + thumb.height ? y - thumb.y : thumb.height / 2};
   dragEmailScroll(y); return true;
@@ -409,12 +414,27 @@ export function dragEmailScroll(y) {
   if (!mailDrag) return false;
   const {track, grab} = mailDrag, limit = track === inboxTrack ? inboxLimit : mailLimit;
   const offset = track === inboxTrack ? inboxOffset : mailOffset;
-  const travel = track.height - scrollThumb(track, offset, limit).height;
-  const next = Math.max(0, Math.min(limit, (y - track.y - grab) / travel * limit));
+  const travel = track.height - 2 * arrowSize - scrollThumb(track, offset, limit).height;
+  const next = Math.max(0, Math.min(limit, (y - track.y - arrowSize - grab) / travel * limit));
   if (track === inboxTrack) inboxOffset = next; else mailOffset = next;
   return true;
 }
 export function endEmailScroll() { mailDrag = null; }
+function drawScrollbar(ui, track, offset, limit) {
+  const {rect, grad, label, hit, c} = ui;
+  const thumb = scrollThumb(track, offset, limit), x = track.x, y = track.y, w = track.width;
+  rect(x, y, w, track.height, "#8292a5");
+  rect(x + 1, y + 1, w - 2, track.height - 2, "#f2f1e9");
+  for (const [at, symbol] of [[y, "▲"], [y + track.height - arrowSize, "▼"]]) {
+    rect(x, at, w, arrowSize, "#758aa5");
+    grad(x + 1, at + 1, w - 2, arrowSize - 2, "#ffffff", "#bdcde0");
+    c.save(); c.textAlign = "center"; label(symbol, x + w / 2, at + 12, 10, "#294c78"); c.restore();
+  }
+  rect(x, thumb.y, w, thumb.height, "#587394");
+  grad(x + 1, thumb.y + 1, w - 2, thumb.height - 2, "#e4f0ff", "#86a9d2", "#b5cbe5");
+  for (let i = -1; i <= 1; i++) rect(x + 4, thumb.y + thumb.height / 2 + i * 3, w - 8, 1, "#718da9");
+  hit(x, y, w, track.height, (px, py) => { startEmailScroll(px, py); endEmailScroll(); });
+}
 function mailDate(message, short = false) {
   const [day, month, year] = message.date.split(" ");
   const today =
@@ -444,12 +464,7 @@ export function emailUI(ui) {
     c.restore();
     hit(13, Math.max(top, y), 219, Math.min(bottom, y + 55) - Math.max(top, y), () => { selectedMail = i; threadIndex = mailOffset = 0; });
   });
-  if (inboxLimit) {
-    const thumb = scrollThumb(inboxTrack, inboxOffset, inboxLimit);
-    rect(inboxTrack.x, inboxTrack.y, inboxTrack.width, inboxTrack.height, "#d8d6ca");
-    grad(inboxTrack.x + 2, thumb.y, inboxTrack.width - 4, thumb.height, "#fff", "#b3c7e0");
-    hit(inboxTrack.x, inboxTrack.y, inboxTrack.width, inboxTrack.height, (x, y) => { startEmailScroll(x, y); endEmailScroll(); });
-  }
+  if (inboxLimit) drawScrollbar(ui, inboxTrack, inboxOffset, inboxLimit);
   const entry = messages[selectedMail];
   const thread = entry.thread || [entry];
   const m = thread[threadIndex];
@@ -478,14 +493,7 @@ export function emailUI(ui) {
   const bottom = wrap(label, c, m.body, 279, 244 - mailOffset, 478, 15, 19, ink);
   c.restore();
   mailLimit = Math.max(0, bottom + mailOffset - 513);
-  if (mailLimit) {
-    const thumb = scrollThumb(mailTrack, mailOffset, mailLimit);
-    rect(mailTrack.x, mailTrack.y, mailTrack.width, mailTrack.height, "#d8d6ca");
-    rect(mailTrack.x, mailTrack.y, 1, mailTrack.height, "#8d9bad");
-    grad(mailTrack.x + 2, thumb.y, mailTrack.width - 4, thumb.height, "#fff", "#b3c7e0");
-    rect(mailTrack.x + 2, thumb.y + thumb.height - 1, mailTrack.width - 4, 1, "#71859e");
-    hit(mailTrack.x, mailTrack.y, mailTrack.width, mailTrack.height, (x, y) => { startEmailScroll(x, y); endEmailScroll(); });
-  }
+  if (mailLimit) drawScrollbar(ui, mailTrack, mailOffset, mailLimit);
   statusBar(
     ui,
     messages.length + " threads",

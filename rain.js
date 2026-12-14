@@ -1,4 +1,4 @@
-﻿import * as T from "three";
+import * as T from "three";
 
 // Water left on the outside of the glass. Store signed normals, coverage and
 // the thin film from a runnel separately, so the lens can filter small drops.
@@ -79,15 +79,26 @@ vec3 windowView(vec3 wp,vec2 screen,vec3 sharp){
  vec2 coord=pane*.725+floor(pane.x*.5)*vec2(.13,.317);
  vec4 still=texture2D(rain,coord);
  float paneId=floor(pane.x*.5);
- vec2 moving=coord*1.35+vec2(paneId*.173,weatherTime*(.028+.004*mod(abs(paneId),4.)));
- vec4 sliding=texture2D(rain,moving);
- float run=smoothstep(.08,.38,max(sliding.a,sliding.b));
- vec4 drop=mix(still,sliding,run*.68);
- drop.a=max(still.a*.68,sliding.a*.45);
+ // Each glass column has its own release threshold and slide speed.
+ vec2 lanes=pane*vec2(8.,1.1);
+ float lane=floor(lanes.x);
+ float seed=fract(sin(lane*413.72)*1764.3);
+ float phase=weatherTime*(.14+.24*seed)+seed*13.;
+ float travel=floor(phase)+smoothstep(.21,1.,fract(phase));
+ float h=fract(lanes.y+travel)-.17;
+ float dx=(fract(lanes.x)-.24-.51*seed+.019*sin(lanes.y*37.+seed*78.))*.137;
+ vec2 ellipse=vec2(dx,h*.71)/(.004+.003*seed);
+ float beadMask=1.-smoothstep(.53,1.12,length(ellipse));
+ float trail=(1.-smoothstep(.001,.004,abs(dx)))*smoothstep(-.003,.009,h)*(1.-smoothstep(.02,.48,h));
+ vec4 drop=still;
+ drop.b*=1.-.85*trail;
+ drop.a=max(drop.a*.62,trail*.86);
+ drop.rg=mix(drop.rg,.5+.42*ellipse,beadMask);
+ drop.b=max(drop.b,beadMask);
  vec2 slope=drop.rg-128./255.;
  vec2 shift=vec2(dot(worldFromView[0].zy,slope),dot(worldFromView[1].zy,slope));
  float distant=smoothstep(18.,74.,length(ray));
- float blur=2.1+1.18*distant+rim*.58;
+ float blur=1.65+.95*distant+rim*.58;
  float lod=clamp(log2(size.y/900.)+blur,1.1,3.8);
  // A small disc of confusion beyond the glass, preserving the indoor edges.
  vec2 radius=exp2(lod)*.53/size;
@@ -98,7 +109,7 @@ vec3 windowView(vec3 wp,vec2 screen,vec3 sharp){
  }
  vec3 city=mix(sharp,filtered*.125,.95+distant*.05);
  vec3 light=textureLod(src,screen,5.).rgb;
- vec3 refracted=textureLod(src,screen+shift*vec2(size.y/size.x,1.)*.056,2.1).rgb;
+ vec3 refracted=textureLod(src,screen+shift*vec2(size.y/size.x,1.)*.037,1.7).rgb;
  float spec=1.-smoothstep(.0,.21,length(slope-vec2(-.105,-.23)));
  float rainLight=.027+.64*dot(light,vec3(.3,.6,.1));
  vec3 bead=.57*refracted+rainLight*vec3(.88,.96,1.)*(spec*4.+max(0.,slope.y)*1.27);

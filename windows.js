@@ -123,6 +123,7 @@ export function partitionGlass(spans) {
     wall.position.set(0, 1.21, -2.65 + side * 0.008);
     if (side < 0) wall.rotation.y = Math.PI;
     wall.layers.set(1);
+    wall.camera.layers.enable(4);
     wall.material.transparent = true;
     wall.material.depthWrite = false;
     wall.material.uniforms.film = { value: scans.age[0] };

@@ -162,6 +162,8 @@
       #found svg {color:#f1ce7b}
       #found strong {display:block;font:600 17px/21px Arial}
       #found span {display:block;margin-top:4px;color:#f6dfa8;font:14px/17px Arial}
+      #torch-notice {position:fixed;z-index:5;top:84px;right:2%;padding:12px 18px;background:#101416ed;border-left:3px solid #bedba4;box-shadow:0 6px 22px #0008;pointer-events:none;color:#fffdf6;font:14px/1.5 Arial}
+      #torch-notice strong {display:block;font-size:16px}
       @media (max-height:760px) {
         #found {padding:7px 14px;top:7px}
         #found svg {width:27px}
@@ -179,7 +181,23 @@
       #stock canvas {position:relative;width:100%;box-shadow:1px 2px 3px #0006,3px 4px rgb(calc(210 * var(--level)) calc(206 * var(--level)) calc(194 * var(--level))),4px 5px #0005,5px 7px rgb(calc(230 * var(--level)) calc(225 * var(--level)) calc(212 * var(--level))),6px 9px 7px #0006;transform:rotate(1deg)}
       #stock:not(.folder) canvas {box-shadow:none}
       #stock:not(.folder) span {display:none}
-      #new-game {margin-left:8px}
+      main {justify-content:safe flex-end;padding:6vh 7vw}
+      main > * {flex-shrink:0}
+      main h1 {margin:clamp(12px,2vh,28px) 0 0;letter-spacing:-.038em;line-height:1.04;text-shadow:0 2px 18px #0007}
+      #demo-subtitle {display:flex;align-items:center;gap:14px;letter-spacing:.38em;margin:12px 0 clamp(22px,4vh,46px)}
+      #demo-subtitle:after {content:"";height:1px;width:86px;background:#d3e4cf66}
+      #menu-actions button {line-height:20px;border:1px solid #d5e0d254}
+      #start-game b {float:right}
+      #menu-actions button:not(#start-game),#settings {background:#0d1419cf;color:#e3eedb}
+      #menu-actions button:not(#start-game):hover {background:#33423e}
+      #settings {border:1px solid #ffffff26}
+      #settings input {width:100%;accent-color:#cddfc1}
+      #ending {background:linear-gradient(125deg,#10171a,#060809 72%)}
+      #ending .secret {border-top:1px solid #cedcc342;padding-top:12px;max-width:740px}
+      #stock.folder:before {background:linear-gradient(94deg,#977248,#ead19c 2%,#c7a86c 3%,#e0c18c 7%,#bea06b)}
+      @media(max-height:700px){main{padding:4vh 5vw}#demo-subtitle{margin:8px 0 18px}}
+      @media(max-width:500px){#settings label{grid-template-columns:1fr 3em}#settings input{grid-column:1/-1;grid-row:2}}
+
       #objective {position:fixed;top:24px;left:24px;padding:12px 16px;background:#101318c9;border-left:2px solid #bedba4;color:#fff9eb;font:15px/1.4 Arial;pointer-events:none}
       #ending {position:fixed;inset:0;z-index:10;background:#000;opacity:0;transition:opacity 1s ease;overflow:auto;padding:8vh max(8vw,24px);color:#e9e7df}
       #ending.visible {opacity:1}
@@ -211,7 +229,7 @@
       <footer>
         <strong>Controls</strong><br>
         WASD &nbsp; Move &nbsp; / &nbsp; Shift &nbsp; Run &nbsp; / &nbsp; Mouse &nbsp; Look &nbsp; / &nbsp; Click &nbsp; Interact<br>
-        Esc &nbsp; Pause or leave computer &nbsp; / &nbsp; F &nbsp; UV torch, once found &nbsp; / &nbsp; L &nbsp; Medical note, once found<br>
+        Esc &nbsp; Pause or leave computer<br>
         For the best experience, press F11 for fullscreen.
       </footer>
     </main>
@@ -248,6 +266,7 @@
       <button id="close-doc">Esc　 Close</button>
     </section>
     <aside id="held" hidden></aside>
+    <aside id="torch-notice" hidden role="status" aria-atomic="true"><strong>UV torch collected</strong>Press F to turn it on or off.</aside>
     <aside id="found" hidden role="status" aria-atomic="true">
       <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <circle cx="23.5" cy="12.5" r="8.5"/>

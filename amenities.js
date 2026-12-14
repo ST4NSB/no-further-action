@@ -24,9 +24,9 @@ const chrome = new T.MeshStandardMaterial({
 });
 const porcelain = new T.MeshStandardMaterial({
   color: 0xf5f2e5,
-  roughness: 0.18,
+  roughness: 0.24,
 });
-const blue = aged(0x476366, 0.49);
+const blue = aged(0x506969, 0.56, 0.81);
 function tiles(width, height, unit, tints, gloss = 0.42) {
   const map = texture(1024, 1024, (c, w, h) => {
     c.fillStyle = "#868579";
@@ -43,6 +43,26 @@ function tiles(width, height, unit, tints, gloss = 0.42) {
     let seed = 976;
     const random = () =>
       (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    if(height===1.52){
+      // Soft mineral deposits below intermittent stretches of grout.
+      for(let i=0;i<54;i++){
+        c.save();
+        c.translate(random()*w,128*Math.floor(random()*8));
+        c.scale(.18+random(),.28+random()*.75);
+        const stain=c.createRadialGradient(0,0,1,0,0,53);
+        stain.addColorStop(0,"#66421c23");
+        stain.addColorStop(1,"#66421c00");
+        c.fillStyle=stain;
+        c.fillRect(-53,-8,106,65);
+        c.restore();
+      }
+    }
+    for(let i=0;i<680;i++){
+      const x=Math.floor(random()*8)*128,y=random()*h;
+      c.fillStyle=i%3?"#65442326":"#faf8dd23";
+      c.fillRect(x-2,y,4,random()*36);
+      c.fillRect(y,x-2,random()*37,4);
+    }
     for (let i = 0; i < 64000; i++) {
       c.fillStyle = i % 2 ? "#36281116" : "#fffdf114";
       c.fillRect(random() * w, random() * h, random() * 3, 1);
@@ -159,11 +179,26 @@ function sink(x, bath) {
     place(bowl, glaze, 0, 0, 0);
     cyl(chrome, 0, 0.79, 0, 0.04, 0.008);
     cyl(dark, 0, 0.795, 0, 0.025, 0.002);
+    for(let i=0;i<4;i++) box(chrome,0,.796,0,.052,.002,.003,0,i*Math.PI/4);
+    for(const dx of [-.112,0,.112]){
+      const r=dx?.029:.036;
+      cyl(chrome,dx,.937,-.239,r,.007);
+      place(new T.TorusGeometry(r,.0017,5,26),0xb9ae8b,dx,.935,-.239,half);
+    }
+    cyl(dark,0,1.095,-.044,.016,.002);
     faucet();
     if (!bath || x < 0) {
-      cyl(bath ? 0xa9d1c5 : 0xbcbc4c, 0.379, 1.032, -0.18, 0.047, 0.186);
-      cyl(porcelain, 0.379, 1.151, -0.18, 0.021, 0.063);
-      box(porcelain, 0.35, 1.184, -0.18, 0.093, 0.014, 0.025, 0.005);
+      group(.379,.936,-.18,-.21,()=>{
+        lathe(bath?0xa9d1c5:0x498c74,[[0,0],[.038,0],[.045,.003],[.049,.011],
+          [.05,.042],[.045,.108],[.047,.138],[.046,.151],[.042,.162],
+          [.036,.169],[.023,.175],[.018,.181],[.018,.19],[0,.19]],0,0,0,.81);
+        cyl(chrome,0,.192,0,.022,.018);
+        cyl(porcelain,0,.213,0,.009,.028);
+        cord(porcelain,.008,[.015,.227,0],[0,.229,0],[-.046,.227,.009],[-.062,.219,.014],[-.064,.21,.014]);
+        const label=print(bath?"HAND SOAP":"LEMON", "#f7eac6","#194431",73);
+        place(new T.CylinderGeometry(.047,.049,.043,32,1,true,-.94,1.88).scale(1,1,.82),label,0,.079,0);
+        contact(0,0,0,.16,.14);
+      });
     }
   });
 }
@@ -214,24 +249,6 @@ const tissue = new T.MeshStandardMaterial({
   side: T.DoubleSide,
   flatShading: true,
 });
-function towel(x, y, z, size, angle) {
-  const g = new T.IcosahedronGeometry(1, 2),
-    p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const a = p.getX(i),
-      b = p.getY(i),
-      c = p.getZ(i);
-    const r =
-      size *
-      (0.81 +
-        0.16 * Math.sin(13 * a + 9 * c + angle) +
-        0.17 * Math.cos(21 * b + 7 * c));
-    p.setXYZ(i, a * r * 1.38, b * r * 0.7, c * r * 0.83);
-  }
-  g.computeVertexNormals();
-  contact(x, y, z, size * 3.9, size * 2.9);
-  place(g, tissue, x, y + 0.55 * size, z, 0, angle);
-}
 function housekeeping() {
   // Recessed towel slot and the next sheet hanging from the stack.
   group(18.86, 0, 1.29, 0, () => {
@@ -272,28 +289,7 @@ function housekeeping() {
     );
     cyl(dark, 0, 0.548, 0.29, 0.183, 0.043);
     place(new T.TorusGeometry(0.191, 0.012, 8, 56), dark, 0, 0.584, 0.29, half);
-    for (let i = 0; i < 13; i++) {
-      const a = 2.4 * i,
-        r = 0.13 * Math.sqrt(i / 13);
-      towel(
-        Math.sin(a) * r,
-        0.621 - (0.052 * r) / 0.13,
-        0.29 + Math.cos(a) * r,
-        0.059 + 0.014 * Math.sin(a),
-        a,
-      );
-    }
   });
-  for (const [x, z, r, a] of [
-    [18.64, 1.89, 0.063, 0.17],
-    [18.93, 2.01, 0.04, 1.7],
-    [18.45, 1.63, 0.045, 0.84],
-    [19.01, 3.22, 0.058, 2.61],
-    [16.52, 5.08, 0.044, 0.69],
-  ])
-    towel(x, 0.005, z, r, a);
-  towel(19.54, 0.934, 2.56, 0.055, 0.7);
-  towel(19.38, 0.934, 3.44, 0.042, 2.1);
   // A few splash marks on the shared ledge.
   const wet = new T.MeshStandardMaterial({
     color: 0xa7b8b2,
@@ -400,6 +396,12 @@ export function washroom() {
     // One door ajar and two closed stalls.
     group(x - 0.435, 0, 3.861, i === 0 ? -1.38 : 0, () => {
       box(blue, 0.431, 1.08, 0, 0.859, 1.757, 0.036, 0.008);
+      box(chrome,.798,1.12,.025,.102,.056,.011,.003);
+      box(dark,.812,1.12,.035,.095,.013,.012,.002);
+      for(const h of [.48,1.54]) {
+        box(chrome,.033,h,-.02,.067,.071,.006,.003);
+        for(const y of [h-.022,h+.022]) cyl(dark,.05,y,-.024,.004,.004,half);
+      }
       block(0.431, 0, 0.859, 0.04);
       for (let h of [0.48, 1.54]) cyl(chrome, 0.006, h, -0.024, 0.016, 0.115);
       cyl(chrome, 0.782, 1.12, -0.029, 0.041, 0.028, half);
@@ -429,10 +431,21 @@ export function washroom() {
   mirror.position.set(19.841, 1.692, 2.551);
   mirror.rotation.y = -half;
   mirror.layers.set(1);
+  mirror.camera.layers.enable(4);
 
   mirror.visible = false;
   mirror.userData.restroom = true;
   scene.add(mirror);
+  const residue=texture(768,404,(c,w,h)=>{
+    for(let i=0;i<135;i++){
+      const x=(i*721)%w, y=h-95*Math.sin(137*i)**4;
+      c.strokeStyle="#cdcaba13"; c.beginPath();c.arc(x,y,1+i%3,0,4.2);c.stroke();
+    }
+    for(let i=0;i<5;i++){
+      c.strokeStyle="#eedfc706";c.beginPath();c.arc(310,550,292+i*3,3.8,5.6);c.stroke();
+    }
+  });
+  place(new T.PlaneGeometry(1.94,1.02),new T.MeshStandardMaterial({map:residue,transparent:true,depthWrite:false,roughness:.46}),19.84,1.692,2.551,0,-half);
   group(15.531, 0, 2.44, half, () => {
     box(porcelain, 0, 1.193, 0, 0.364, 0.474, 0.294, 0.056);
     box(dark, 0, 1.063, 0.15, 0.248, 0.055, 0.02, 0.008);
@@ -476,13 +489,17 @@ export function kitchen() {
   group(10.36, 1.86, 1.295, 0, () => {
     box(0x514638, 0, 0, 0, 0.96, 0.66, 0.035, 0.008);
     box(0xe4ddca, 0, 0, 0.021, 0.88, 0.58, 0.009);
+    for(const side of [-1,1]){
+      box(oak,side*.457,0,.019,.042,.657,.022,.005);
+      box(oak,0,side*.308,.019,.875,.041,.022,.005);
+    }
     const art = texture(1200, 790, (c) => {
       c.fillStyle = "#eee9dc"; c.fillRect(0, 0, 1200, 790);
-      c.fillStyle = "#363832"; c.textAlign = "center"; c.font = "68px Georgia";
+      c.fillStyle = "#363832"; c.textAlign = "center"; c.font = "italic 66px Georgia";
       ["One does not become enlightened", "by imagining figures of light,", "but by making the darkness", "conscious."].forEach((line, i) => c.fillText(line, 600, 205 + i * 100, 1100));
-      c.font = "46px Georgia"; c.fillText("— Carl Gustav Jung", 600, 665);
+      c.fillRect(509,574,182,2); c.font = "42px Georgia"; c.fillText("— Carl Gustav Jung", 600, 665);
     });
-    place(new T.PlaneGeometry(0.82, 0.54), new T.MeshStandardMaterial({ map: art, roughness: 0.82 }), 0, 0, 0.028);
+    place(new T.PlaneGeometry(0.82, 0.54), new T.MeshStandardMaterial({ map: art, roughness: 0.27 }), 0, 0, 0.028);
   });
   floor(12.25, 3.6, 6.06, 4.75, 0.385, [
     "#b7b2a1",
@@ -497,6 +514,12 @@ export function kitchen() {
     box(cream, 0.5, 0.904, 0, 1, 0.069, 0.695, 0.009);
     for (let s of [-1, 1])
       box(blue, 0.5 + s * 0.246, 0.448, 0.332, 0.483, 0.787, 0.039, 0.006);
+    box(blue,.488,.948,-.024,.67,.021,.394,.009);
+    for(const z of [-.21,.161]){
+      box(chrome,.488,.962,z,.67,.016,.012,.005);
+      box(chrome,.488,1.013,z,.66,.008,.008,.003);
+      for(const x of [.164,.81]) box(chrome,x,.986,z,.009,.073,.009,.004);
+    }
     for (let j = 0; j < 8; j++) {
       const x = 0.22 + j * 0.077;
       cord(
@@ -507,7 +530,14 @@ export function kitchen() {
         [x, 1.085, 0.095],
         [x, 0.945, 0.121],
       );
-      if (j < 5) cyl(porcelain, x + 0.031, 1.075, -0.02, 0.135, 0.014, 0, half);
+      if (j < 5) {
+        const profile=[[0,0],[.056,0],[.057,-.004],[.062,-.004],[.065,0],[.084,.005],
+          [.11,.018],[.129,.025],[.134,.028],[.135,.031],[.133,.033],[.124,.032],
+          [.107,.026],[.08,.012],[.064,.008],[0,.008]];
+        const dish=new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),64);
+        place(dish,porcelain,x+.052,1.096,-.02,0,0,half-.075);
+        place(new T.TorusGeometry(.124,.0016,8,64),blue,x+.020,1.098,-.02,0,-half,.0);
+      }
     }
   });
   group(14.545, 0, 5.414, Math.PI, () => {
@@ -530,6 +560,12 @@ export function kitchen() {
         [0.33, cy + 0.162, 0.45],
       );
     }
+    for(let i=0;i<15;i++) box(0x636463,-.34+i*.048,.059,.37,.028,.052,.008);
+    for(const y of [.119,1.423,1.891]){
+      box(chrome,-.396,y,.444,.051,.035,.042,.005);
+      cyl(chrome,-.409,y,.465,.009,.05);
+    }
+    place(new T.PlaneGeometry(.123,.023),print("AVALON","#d5d2c4","#474a43",62),.208,1.827,.464);
     pinned(-0.128, 1.186, 0.469, 9, 0.068, 0.181);
     pinned(0.111, 0.906, 0.469, 8, -0.157, 0.159);
     for (let i = 0; i < 3; i++)

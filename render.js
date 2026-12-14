@@ -25,6 +25,12 @@ camera.layers.enable(1);
 camera.layers.enable(2);
 camera.rotation.order = "YXZ";
 const renderer = new T.WebGLRenderer({ powerPreference: "high-performance" });
+const gl = renderer.getContext();
+if (!renderer.extensions.has("EXT_color_buffer_float") && !renderer.extensions.has("EXT_color_buffer_half_float"))
+  throw Error("Floating-point render targets unavailable");
+renderer.debug.onShaderError = (context, program) => {
+  throw Error(context.getProgramInfoLog(program) || "Shader compilation failed");
+};
 export const view = renderer.domElement;
 document.body.prepend(view);
 renderer.shadowMap.enabled = true;
@@ -443,6 +449,8 @@ const shadowLights = [sun, key, kitchen, meeting, archive, spill];
 let appliedScale, lastTextures;
 export function applyGraphics() {
   const divisor = quality("shadows", [1, 2, 4, 8]);
+  if (4096 / divisor > Math.min(renderer.capabilities.maxTextureSize, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)))
+    throw Error("Selected shadow resolution exceeds the GPU limit");
   shadowSamples.value = quality("shadows", [12, 8, 4, 2]);
   for (const light of shadowLights) {
     const shadow = light.shadow;

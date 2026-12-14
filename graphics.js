@@ -41,6 +41,11 @@ try {
   )
     for (const k of Object.keys(options)) graphics[k] = saved[k];
 } catch {}
+if (globalThis.location?.hash === "#retry-very-low") {
+  Object.assign(graphics, presets["Very Low"]);
+  try { localStorage.setItem(key, JSON.stringify(graphics)); } catch {}
+  history.replaceState(null, "", location.pathname + location.search);
+}
 export function quality(name, values) {
   return values[options[name][1].indexOf(graphics[name])];
 }

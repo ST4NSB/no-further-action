@@ -10,11 +10,17 @@ Open **Settings** from the main menu or press Escape while exploring. **Default*
 
 Adjust 3D resolution, shadows, reflections, rain and glass, ambient occlusion, post-processing, surface textures, anti-aliasing and the frame limit (30, 60, 120 or Unlimited). Changing a preset creates **Custom** when the values no longer match a preset. Changes apply immediately. Changing textures or shadows can briefly pause rendering. **Restore Defaults** resets graphics only.
 
-Preferences are local to this browser when storage is available. The game never lowers quality automatically. A 30 FPS limit can help with battery use. Actual speed depends on hardware and browser support for accelerated WebGL 2. Desktop mouse and keyboard controls are required.
+Preferences are local to this browser when storage is available. The game never lowers quality automatically. A 30 FPS limit can help with battery use. Actual speed depends on hardware and browser support for accelerated WebGL 2. A floating-point colour buffer is required. If the selected configuration exceeds the GPU limit, use the Very Low retry option.
+
+## Touch controls
+
+On Android Chrome or iOS Safari, turn the device sideways in either direction. Fullscreen is optional. Returning to portrait suspends play until you rotate back and tap Resume. Try **Very Low** if movement stutters. Mobile support depends on browser and GPU capabilities.
+
+Move with the left stick, toggle Run and swipe to look. Aim the centre dot and tap Interact. Pause opens the menu. UV and Note appear as you collect items. Tap a paper to enlarge it, drag to read, or scroll its transcription. On the computer, tap to select, swipe the inbox or message to scroll and tap a text field for the keyboard. Zoom lets you pan the desktop. Tap Fit to return to scrolling messages. Back leaves the computer.
 
 ## Play locally
 
-Use desktop Google Chrome with hardware acceleration, WebGL 2, a mouse, and Node.js 18.17 or newer. From this folder, run:
+Use Node.js 18.17 or newer to build and serve the game. For desktop play use Google Chrome with hardware acceleration, WebGL 2 and a mouse. From this folder, run:
 
 ```sh
 npm ci

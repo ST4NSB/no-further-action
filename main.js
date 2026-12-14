@@ -1,4 +1,5 @@
 import "./lightData.js";
+import { touch, installTouch, suspended } from "./mobile.js";
 import { updateWeather } from "./weather.js";
 import { inspect, closeInspection, inspectionKey, facingDocument, showHeld } from "./inspection.js";
 import { uvPickupAt, collectUV, toggleUV, updateUV, uvState } from "./uv.js";
@@ -50,7 +51,8 @@ lighting();
 reflections();
 applyGraphics();
 graphicsMenu(() => {
-  applyGraphics();
+  try { applyGraphics(); }
+  catch { $("#failure").hidden = false; return; }
   dirty = true;
   nextFrame = 0;
 });
@@ -154,10 +156,10 @@ function flip(name = "office") {
 }
 function releasePointer() {
   hadPointerLock = false;
-  if (document.pointerLockElement) document.exitPointerLock();
+  if (document.pointerLockElement) document.exitPointerLock?.();
 }
 function requestPointer() {
-  view.requestPointerLock()?.catch(() => {});
+  if (!touch) view.requestPointerLock?.()?.catch(() => {});
 }
 function walk(lockPointer = true) {
   audio();
@@ -181,7 +183,11 @@ function pause() {
   showSettings(false);
   start.innerHTML = "Resume <b>→</b>";
 }
-start.onclick = walk;
+start.onclick = () => {
+  if (suspended) return;
+  if (touch) window.screen.orientation?.lock?.("landscape").catch(() => {});
+  walk();
+};
 document.onpointerlockchange = () => {
   const locked = document.pointerLockElement === view;
   if (!locked && hadPointerLock && state === "walk") pause();
@@ -270,9 +276,10 @@ view.onmousemove = (e) => {
     view.style.cursor = p ? computer.cursor(...p) : "";
   }
 };
-view.onclick = (e) => {
+view.onclick = (e) => { if (!touch) interact(e); };
+function interact(e) {
   if (consumedScrollClick) { consumedScrollClick = false; return; }
-  if (state === "walk" && !document.pointerLockElement) {
+  if (!touch && state === "walk" && !document.pointerLockElement) {
     requestPointer();
     return;
   }
@@ -300,6 +307,7 @@ view.onclick = (e) => {
   }
 };
 window.onkeydown = (e) => {
+  if (suspended || e.target.closest?.("#typing")) return;
   if (state === "menu" && !settingsPanel.hidden && e.key === "Escape") { e.preventDefault(); showSettings(false); return; }
   if (state === "inspect") {
     if (e.key === "Escape") { e.preventDefault(); closeDocument(false); }
@@ -327,8 +335,21 @@ view.onwheel = (e) => {
     dirty = true;
   }
 };
+const syncTouch = touch && installTouch({
+  state: () => state,
+  change: () => { dirty = true; },
+  interact: () => { if (state === "walk") interact(); },
+  pause, note: () => examine("KeyL"),
+  torch: () => { if (toggleUV()) { torchSound(uvState().enabled); dirty = true; } },
+  leave: () => exitPC(false),
+});
 let weatherFrame = 0, nextFrame = 0;
 function tick(t) {
+  if (suspended || (touch && document.hidden)) {
+    last = t;
+    requestAnimationFrame(tick);
+    return;
+  }
   updateWeather(t * 0.001);
   if (!document.hidden && t >= weatherFrame) {
     // The simulation clock always runs. Only schedule weather-only redraws
@@ -365,6 +386,7 @@ function tick(t) {
     dirty = true;
   }
   if (state === "pc" && computer.tick()) dirty = true;
+  if (touch) syncTouch();
   // Gate only drawing. Input, movement and timers still run every animation frame.
   requestAnimationFrame(tick);
   if (graphics.fps) {
@@ -372,6 +394,7 @@ function tick(t) {
     const interval = 1000 / graphics.fps;
     nextFrame = (t - nextFrame >= interval ? t : nextFrame) + interval;
   }
+  if (touch && state === "pc") return;
   if (dirty) {
     if (state === "inspect") updateUV();
     ambience(camera.position,camera.rotation.y);

@@ -196,7 +196,7 @@ export function recordsUI(ui) {
   statusBar(
     ui,
     searchFocus
-      ? "Enter a reference and press Enter to search."
+      ? (document.documentElement.classList.contains("touch") ? "Enter a reference and tap Search." : "Enter a reference and press Enter to search.")
       : "Records Audit and Review",
     "Assigned reviews: " + shift.completed + " / 3",
   );
@@ -216,7 +216,7 @@ export function recordsUI(ui) {
     label("Matching records", 260, 213, 16, blue, "bold");
     matches.forEach((ref, i) => {
       const y = 230 + i * 48;
-      label(ref + "  —  " + titles[ref], 260, y + 20, 15, blue);
+      label(ref + "  ï¿½  " + titles[ref], 260, y + 20, 15, blue);
       hit(250, y, 525, 44, () => { selected = ref; });
     });
     return;
@@ -291,6 +291,10 @@ export function recordsUI(ui) {
     });
     button(ui, 674, 488, 95, "Cancel", () => (choosingReason = false));
   }
+}
+export function recordQuery(value) {
+  if (value !== undefined) search = value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0,20);
+  return search;
 }
 export function recordsKey(e) {
   if (!searchFocus) return;

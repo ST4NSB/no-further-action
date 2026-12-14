@@ -48,6 +48,7 @@ export function facingDocument(ray) {
     return "Search the loose soil";
   return "";
 }
+export const hasNote = () => retrieved;
 export function showHeld(walking) {
   held.hidden = !walking;
   held.replaceChildren();
@@ -60,6 +61,8 @@ export function showHeld(walking) {
   }
 }
 export function closeInspection() {
+  field.blur();
+  $("#sheet").classList.remove("large");
   overlay.hidden = true;
   ref = "";
   index = 0;

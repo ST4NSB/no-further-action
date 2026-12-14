@@ -38,7 +38,10 @@ export function audio() {
     ctx.resume();
     return;
   }
-  ctx = new AudioContext();
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) return;
+  ctx = new Context();
+  if (ctx.state === "suspended") ctx.resume();
   master = ctx.createGain();
   master.connect(ctx.destination);
   updateVolume();

@@ -1,5 +1,5 @@
 import { icon } from "./pc-icons.js";
-import { recordsUI, recordsKey, emailUI, scrollEmail, startEmailScroll, dragEmailScroll, endEmailScroll, openInstructions, shift } from "./records.js";
+import { recordQuery, recordsUI, recordsKey, emailUI, scrollEmail, startEmailScroll, dragEmailScroll, endEmailScroll, openInstructions, shift } from "./records.js";
 import { desktopApps } from "./desktop.js";
 import { minefield } from "./minefield.js";
 import { connect } from "./circuits.js";
@@ -454,6 +454,15 @@ function at(x, y) {
 }
 let started = false;
 export const computer = {
+  canvas,
+  textValue(value) {
+    if (app === "Records") return recordQuery(value);
+    if (app === "Internet Explorer") {
+      if (value !== undefined) { address = value; select = false; }
+      return address;
+    }
+    return "";
+  },
   start() {
     if (!started) { started = true; openInstructions(); activate("Email"); }
     draw();

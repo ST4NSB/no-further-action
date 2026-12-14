@@ -12,11 +12,12 @@ export function look(e) {
   camera.rotation.y -= e.movementX * 0.002 * settings.sensitivity;
   camera.rotation.x = T.MathUtils.clamp(camera.rotation.x - e.movementY * 0.002 * settings.sensitivity, -1.47, 1.47);
 }
+export const stick = { x: 0, z: 0, run: false };
 const direction = new T.Vector3(), up = new T.Vector3(0, 1, 0);
 export function move(dt) {
   const k = s => Number(keys.has('Key' + s));
-  const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
-  const dir = direction.set(k('D') - k('A'), 0, k('S') - k('W')).normalize().multiplyScalar(sprint ? 2.65 : 1.72);
+  const sprint = stick.run || keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const dir = direction.set(k('D') - k('A') + stick.x, 0, k('S') - k('W') + stick.z).clampLength(0, 1).multiplyScalar(sprint ? 2.65 : 1.72);
   dir.applyAxisAngle(up, camera.rotation.y);
   velocity.lerp(dir, 1 - Math.exp(-dt * 15));
   const p = camera.position, oldX = p.x, oldZ = p.z;

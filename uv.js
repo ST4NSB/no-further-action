@@ -46,7 +46,7 @@ scene.add(light, light.target);
 const map = texture(2048, 410, (c) => {
   c.strokeStyle = "#c9d6ff";
   handwriting(c, [
-    "Conference room, it's the plant.",
+    "Conference room, it's in the plant.",
     "Was the kid in case 0261 right??",
   ]);
 });

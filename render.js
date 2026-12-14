@@ -1,4 +1,3 @@
-import { reflectedEmployee } from "./johan.js";
 import { graphics, quality } from "./graphics.js";
 import { scaleScans } from "./materials.js";
 import { rainCount } from "./weather.js";
@@ -110,7 +109,6 @@ scene.add(spill, spill.target);
 export function lighting() {
   const done = new Set();
   const field = bake();
-  reflectedEmployee(scene, scene.children.find(item => item.userData.restroom));
   // Share the same GPU programs across painted, textured and solid props.
   // A neutral texel preserves untextured albedo and roughness.
   const neutral = new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);

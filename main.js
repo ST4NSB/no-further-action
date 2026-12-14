@@ -1,3 +1,4 @@
+import { updateWeather } from "./weather.js";
 import { inspect, closeInspection, inspectionKey, facingDocument, showHeld } from "./inspection.js";
 import { uvPickupAt, collectUV, toggleUV, updateUV, uvState } from "./uv.js";
 import { settings, setSetting } from "./settings.js";
@@ -21,6 +22,7 @@ import {
 } from "./render.js";
 import { build } from "./office.js";
 import { screen, computer } from "./computer.js";
+import { shift } from "./records.js";
 import { keys, velocity, move, look, collides } from "./player.js";
 const $ = (s) => document.querySelector(s);
 const menu = $("main"),
@@ -29,11 +31,16 @@ const menu = $("main"),
   hint = $("#hint"),
   leave = $("#leave");
 const settingsPanel = $("#settings");
-$("#settings-toggle").onclick = () => { settingsPanel.hidden = !settingsPanel.hidden; };
+const menuActions = $("#menu-actions");
+function showSettings(show) { settingsPanel.hidden = !show; menuActions.hidden = show; }
+$("#settings-toggle").onclick = () => showSettings(true);
+$("#settings-back").onclick = () => showSettings(false);
 for (const name of ["volume", "sensitivity"]) {
   const input = $("#" + name);
   input.value = settings[name];
-  input.oninput = () => { setSetting(name, input.value); if (name === "volume") updateVolume(); };
+  const update = () => { $("#" + name + "-value").textContent = Math.round(settings[name] * 100) + "%"; };
+  update();
+  input.oninput = () => { setSetting(name, input.value); update(); if (name === "volume") updateVolume(); };
 }
 build(screen);
 lighting();
@@ -47,6 +54,48 @@ let state = "menu",
   dirty = true,
   transition,
   hadPointerLock = false;
+let objectiveStage = 0;
+const objective = $("#objective");
+function updateObjective() {
+  objective.textContent = shift.canLeave ? "You may now leave the office." : objectiveStage >= 3
+    ? `Complete your assigned case reviews. (${shift.completed}/3)`
+    : ["Turn on the office lights.", "Go to your workstation — Desk 05.", "Switch on your computer."][objectiveStage];
+}
+shift.subscribe(updateObjective);
+updateObjective();
+function facingExit() {
+  if (!shift.canLeave) return false;
+  camera.updateMatrixWorld();
+  ray.setFromCamera(center, camera);
+  const p = new T.Vector3();
+  return !!ray.ray.intersectBox(new T.Box3(new T.Vector3(-0.65, 0, 5.75), new T.Vector3(0.65, 2.26, 6.05)), p) && p.distanceTo(ray.ray.origin) < 1.85;
+}
+function endShift() {
+  state = "ending";
+  keys.clear(); velocity.set(0, 0, 0);
+  hint.hidden = dot.hidden = objective.hidden = true;
+  showHeld(false); releasePointer();
+  $("#secret-total").textContent = `Secrets discovered: ${shift.secretCount}/2`;
+  const secrets = [["drawing", "What does the arrow on the child's drawing mean?", "Did the child mention anything about the lighting during the interview?"], ["letter", "What did Michael need the UV torch for?", "Michael may have left something inside the bathroom stall."]];
+  const container = $("#ending-secrets");
+  container.replaceChildren();
+  secrets.forEach(([id, first, second], i) => {
+    const section = document.createElement("div"); section.className = "secret";
+    const status = document.createElement("p"); status.textContent = `Secret 0${i + 1} — ${shift.hasSecret(id) ? "Discovered" : "Undiscovered"}`; section.append(status);
+    if (!shift.hasSecret(id)) {
+      const addHint = (label, text, next) => {
+        const button = document.createElement("button"); button.textContent = label;
+        button.onclick = () => { const p = document.createElement("p"); p.textContent = text; button.replaceWith(p); if (next) addHint("Reveal hint 2", second, false); };
+        section.append(button);
+      };
+      addHint("Reveal hint 1", first, true);
+    }
+    container.append(section);
+  });
+  const ending = $("#ending"); ending.hidden = false;
+  requestAnimationFrame(() => ending.classList.add("visible"));
+}
+$("#return-menu").onclick = () => location.reload();
 function aim(mouse = center) {
   camera.updateMatrixWorld();
   ray.setFromCamera(mouse, camera);
@@ -90,6 +139,7 @@ function facingUV() {
 function flip(name = "office") {
   clickSound(true);
   toggleLights(name);
+  if (name === "office" && powered(name) && objectiveStage === 0) { objectiveStage = 1; updateObjective(); }
   dirty = true;
 }
 function releasePointer() {
@@ -105,6 +155,7 @@ function walk(lockPointer = true) {
   dirty = true;
   showHeld(true);
   menu.hidden = true;
+  objective.hidden = false;
   dot.hidden = false;
   if (lockPointer) requestPointer();
 }
@@ -115,7 +166,9 @@ function pause() {
   $("#new-game").hidden = false;
   keys.clear();
   hint.hidden = dot.hidden = true;
+  objective.hidden = true;
   menu.hidden = false;
+  showSettings(false);
   start.innerHTML = "Resume <b>→</b>";
 }
 start.onclick = walk;
@@ -138,6 +191,8 @@ function focusScreen() {
   camera.rotation.set(0, 0, 0);
 }
 function enter() {
+  objectiveStage = 3; updateObjective();
+  computer.refresh();
   if (!powered("crt")) toggleLights("crt");
   velocity.set(0, 0, 0);
   keys.clear();
@@ -186,6 +241,14 @@ function mouse(e) {
   );
   return hit ? [hit.uv.x * 800, (1 - hit.uv.y) * 600] : null;
 }
+let draggingComputerScroll = false, consumedScrollClick = false;
+view.onmousedown = (e) => {
+  consumedScrollClick = false;
+  if (state !== "pc" || e.button !== 0) return;
+  const p = mouse(e);
+  if (p && computer.startScroll(...p)) { draggingComputerScroll = true; consumedScrollClick = true; dirty = true; }
+};
+window.addEventListener("mouseup", () => { if (draggingComputerScroll) { draggingComputerScroll = false; computer.endScroll(); } });
 view.onmousemove = (e) => {
   if (state === "walk" && document.pointerLockElement) {
     look(e);
@@ -193,17 +256,20 @@ view.onmousemove = (e) => {
     dirty = true;
   } else if (state === "pc") {
     let p = mouse(e);
+    if (draggingComputerScroll && p && computer.dragScroll(p[1])) dirty = true;
     view.style.cursor = p ? computer.cursor(...p) : "";
   }
 };
 view.onclick = (e) => {
+  if (consumedScrollClick) { consumedScrollClick = false; return; }
   if (state === "walk" && !document.pointerLockElement) {
     requestPointer();
     return;
   }
   const wall = state === "walk" && facingSwitch();
   const target = state === "walk" && documentTarget();
-  if (wall) flip(wall);
+  if (state === "walk" && facingExit()) endShift();
+  else if (wall) flip(wall);
   else if (state === "walk" && facingUV()) { collectUV(); showHeld(true); clickSound(); dirty = true; }
   else if (target) examine(target);
   else if (state === "walk" && canUse()) enter();
@@ -217,6 +283,7 @@ view.onclick = (e) => {
   }
 };
 window.onkeydown = (e) => {
+  if (state === "menu" && !settingsPanel.hidden && e.key === "Escape") { e.preventDefault(); showSettings(false); return; }
   if (state === "inspect") {
     if (e.key === "Escape") { e.preventDefault(); closeDocument(false); }
     else inspectionKey(e);
@@ -239,24 +306,29 @@ window.onkeydown = (e) => {
 window.onkeyup = (e) => keys.delete(e.code);
 view.onwheel = (e) => {
   if (state === "pc") {
-    computer.scroll(e.deltaY);
+    computer.scroll(e.deltaY, mouse(e)?.[0] ?? 800);
     dirty = true;
   }
 };
+let weatherFrame = 0;
 function tick(t) {
+  updateWeather(t * 0.001);
+  if (!document.hidden && t >= weatherFrame) { dirty = true; weatherFrame = t + 100; }
   const dt = Math.min(0.05, (t - last) / 1000);
   last = t;
   if (state === "walk") {
     dirty = move(dt) || dirty;
+    if (objectiveStage < 2 && Math.hypot(camera.position.x - screen.position.x, camera.position.z - screen.position.z) < 2.2) { objectiveStage = 2; updateObjective(); }
     updateUV();
     if (dirty) {
       const wall = facingSwitch();
       const pickup = facingUV();
       const target = documentTarget();
-      hint.hidden = !wall && !pickup && !target && !canUse();
-      hint.textContent = wall
+      const exit = facingExit();
+      hint.hidden = !exit && !wall && !pickup && !target && !canUse();
+      hint.textContent = exit ? "Leave office" : wall
         ? `Click to turn ${wall === "storage" ? "archive" : wall} lights ${powered(wall) ? "off" : "on"}`
-        : pickup ? "Click to collect UV flashlight" : target ? "Click to " + target.toLowerCase() : powered("crt")
+        : pickup ? "Click to collect UV torch" : target ? "Click to " + target.toLowerCase() : powered("crt")
           ? "Click to use computer"
           : "Click to turn on computer";
     }
@@ -276,7 +348,7 @@ function tick(t) {
 }
 tick(performance.now());
 start.disabled = false;
-start.innerHTML = "Enter office <b>→</b>";
+start.innerHTML = "Start Game <b>→</b>";
 if (import.meta.env.DEV)
   window.office = {
     documentTarget, flip,

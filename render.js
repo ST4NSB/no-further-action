@@ -282,6 +282,7 @@ const fx = new T.ShaderMaterial({
     streetDepth: { value: null },
     moonDepth: { value: null },
     rain: { value: rainMap() },
+    weatherTime: { value: 0 },
     src: { value: target.texture },
     dep: { value: target.depthTexture },
     size: { value: size },
@@ -439,6 +440,7 @@ export function refine() {
   return true;
 }
 function draw(reading) {
+  fx.uniforms.weatherTime.value = performance.now() * 0.001;
   if (probeDirty) refreshProbe();
   if (reading) invalidateGlass();
   for (const item of scene.children)

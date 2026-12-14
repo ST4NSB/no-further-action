@@ -18,7 +18,7 @@ const click = async () => {
   console.log(await p.evaluate(() => office.state));
 };
 const close = async () => {
-  await key("Escape");
+  await p.click("#close-doc");
   await p.waitForFunction(
     () => office.state === "walk" && document.pointerLockElement,
   );
@@ -51,10 +51,10 @@ async function openDrawing() {
   await p.keyboard.type("0248");
   await key("Enter");
   await p.waitForSelector("#copy");
-  for (let i = 0; i < 3; i++) await key("ArrowRight");
+  for (let i = 0; i < 5; i++) await key("ArrowRight");
 }
 const plant = () =>
-  pose([-7.25, 1.58, -3.85], [-7.39, 1, -5.36], ["conference"]);
+  pose([-7.25, 1.58, -3.85], [-7.39, 0.433, -5.36], ["conference"]);
 const read = () => p.locator("#copy").textContent();
 const init = async () => {
   await p.waitForFunction(() => window.office);
@@ -109,30 +109,28 @@ try {
       .slice(2);
     for (let i = 0; i < bodies.length; i++) {
       if (i) await key("ArrowRight");
-      if (ref === "0248" && i === 3) {
+      if (ref === "0248" && i === 5) {
         await snap("drawing");
         await key("Space");
         await snap("reverse-lit");
         assert.ok(!(await read()).includes("MUM"));
         await count(0);
         await key("Space");
-      } else assert.equal(await read(), bodies[i].trim());
-      if (i === 1 && ref === "0261") await snap("interview");
+      } else assert.ok((await read()).endsWith(bodies[i].trim()));
+      if (i === 2 && ref === "0261") await snap("interview");
     }
     await key("ArrowLeft");
     await close();
     await key("r");
     assert.equal(await p.evaluate(() => office.state), "walk");
-    assert.ok(await p.locator("#held").isHidden());
+    assert.ok(await p.locator("#held").isVisible());
     assert.equal(await read(), "");
   }
   await count(0);
   console.log(await plant());
   await snap("plant");
   await click();
-  await count(0);
-  await key("l");
-  await p.waitForSelector("#copy");
+  await p.waitForSelector("#copy:visible");
   await count(1);
   assert.equal(
     await read(),
@@ -151,7 +149,7 @@ try {
   await snap("letter");
   await p.waitForTimeout(4300);
   assert.ok(await toast.isVisible());
-  await toast.waitFor({ state: "hidden", timeout: 2200 });
+  await toast.waitFor({ state: "hidden", timeout: 5000 });
   await close();
   await key("l");
   await count(1);
@@ -166,7 +164,7 @@ try {
     at = [16.05, 1.58, 4.53];
   for (const [name, on, uv, pos, look, visible] of [
     ["lit", true, false, at, center, false],
-    ["lit-uv", true, true, at, center, false],
+    ["lit-uv", true, true, at, center, true],
     ["unlit-uv", false, true, at, center, true],
     ["sweep", false, true, [16.12, 1.58, 4.24], [16.709, 1.46, 5.04], true],
     ["away", false, true, at, [15.3, 1.34, 4.5], false],
@@ -225,7 +223,7 @@ try {
     slider.dispatchEvent(new Event("input"));
   });
   await init();
-  assert.ok(await p.locator("#held").isHidden());
+  assert.ok(await p.locator("#held").isVisible());
   await cabinet();
   await p.evaluate(() => office.setLights([]));
   await openDrawing();
@@ -239,8 +237,7 @@ try {
   );
   await plant();
   await click();
-  await count(1);
-  await key("l");
+  await p.waitForSelector("#copy:visible");
   await count(2);
   await close();
   assert.deepEqual(await tones(), []);

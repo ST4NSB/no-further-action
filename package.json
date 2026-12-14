@@ -1,7 +1,7 @@
 {
   "name": "web-realistic-office",
   "version": "1.0.0",
-  "description": "Office",
+  "description": "No Further Action (Demo) — a first-person psychological horror demo.",
   "scripts": {
     "bake": "node tools/bake.mjs",
     "compare": "node tools/compare.mjs",

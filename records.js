@@ -1,4 +1,5 @@
 import { icon } from "./pc-icons.js";
+import identities from "./narrative/case-identities.json" assert { type: "json" };
 import { createShift, RETURN_REASONS, ASSIGNED_REFERENCES } from "./shift.js";
 export const shift = createShift();
 const summaries = {
@@ -25,6 +26,7 @@ function referenceParts(value) {
 function searchRecord() {
   const query = referenceParts(search);
   matches = query ? Object.keys(summaries).filter((ref) => {
+    if (ASSIGNED_REFERENCES.includes(ref) && !shift.isAvailable(ref)) return false;
     const candidate = referenceParts(ref);
     return candidate.number === query.number && (!query.prefix || candidate.prefix === query.prefix);
   }) : [];
@@ -109,7 +111,7 @@ export function recordsUI(ui) {
   grad(0, 32, 800, 63, "#fff", "#edf3fc", "#d2e3fa");
   icon(c, "Records", 15, 43, 41);
   label("Records Audit and Review", 68, 61, 21, blue, "bold");
-  label("Clinical Audit Department", 69, 82, 14, "#46617e");
+  label("Records Audit and Review Department", 69, 82, 14, "#46617e");
   endLabel(ui, "Johan Lenonian", 780, 60, 15, blue, "bold");
   endLabel(ui, "Records Review Officer", 780, 81, 14, "#435771");
   rect(0, 94, 800, 1, "#93a9c5");
@@ -171,7 +173,7 @@ export function recordsUI(ui) {
     if (active) rect(13, y, 217, 55, "#316ac5");
     rect(13, y + 55, 217, 1, "#e1e6ef");
     icon(c, locked ? "lock" : "Records", 24, y + 14, 25);
-    label(ref, 59, y + 22, 16, active ? "white" : blue, "bold");
+    label(locked ? "Case locked" : ref, 59, y + 22, 16, active ? "white" : blue, "bold");
     label(
       status(ref),
       59,
@@ -179,11 +181,12 @@ export function recordsUI(ui) {
       13,
       active ? "#fff" : locked ? "#636d79" : "#334a5f",
     );
-    hit(13, y, 217, 55, () => {
+    if (!locked) hit(13, y, 217, 55, () => {
       selected = ref;
       searchFocus = choosingReason = false;
     });
   });
+  label("Assigned: 14/10/2004", 25, 454, 13, "#52677a");
   rect(13, 470, 217, 58, "#f2f5fa");
   rect(13, 469, 217, 1, "#ced8e2");
   label("Completed", 25, 492, 13, ink);
@@ -235,7 +238,11 @@ export function recordsUI(ui) {
   }
   label(titles[selected], 259, 242, 20, blue, "bold");
   rect(260, 254, 508, 1, "#d7e1ea");
-  wrap(label, c, summaries[selected], 260, 282, 507, 15, 22, ink);
+  if (assigned) {
+    const info = identities[selected];
+    label(`${info.facility}  |  ${info.identifier}  |  Age ${info.age}`, 260, 278, 13, "#486689");
+  }
+  wrap(label, c, summaries[selected], 260, assigned ? 306 : 282, 507, 15, 22, ink);
   if (review) {
     label("Status: " + status(selected), 260, 415, 15, blue, "bold");
     if (review.reason)
@@ -248,7 +255,7 @@ export function recordsUI(ui) {
   wrap(
     label,
     c,
-    "Consult the corresponding physical records in the archive before submitting your decision.",
+    shift.isInspected(selected) ? "Physical records inspected. Submit your review below." : "Inspect the corresponding physical records in the archive cabinet marked B / Ledgers before submitting your review.",
     260,
     419,
     490,
@@ -256,6 +263,7 @@ export function recordsUI(ui) {
     20,
     "#364c61",
   );
+  if (!shift.isInspected(selected)) return;
   button(
     ui,
     260,
@@ -302,7 +310,7 @@ const messages = [
     subject: "Daily case reviews",
     important: true,
     date: "22 October 2004",
-    body: "Johan,\n\nYour three assigned cases are available in the Records application.\n\nThe corresponding physical records can be found in the archive. Please check the original documentation against the electronic summaries before submitting your reviews.\n\nIf any discrepancies or outstanding concerns are identified, return the case for further review.\n\nPlease ensure all assigned reviews are completed before leaving.\n\nHelen Carter\nRecords Audit and Review Department",
+    body: "Johan,\n\nYour three assigned cases are available in the Records application.\n\nThe corresponding physical records can be found in the archive. The folders for your assigned reviews are stored in the cabinet marked B / Ledgers. Please check the original documentation against the electronic summaries before submitting your reviews.\n\nIf any discrepancies or outstanding concerns are identified, return the case for further review.\n\nPlease ensure all assigned reviews are completed before leaving.\n\nHelen Carter\nRecords Audit and Review Department",
     from: "Helen Carter",
   },
   {
@@ -348,11 +356,69 @@ const messages = [
     from: "Michael Bennett",
   },
 ];
-let selectedMail = 0;
+const induction = {
+  from: "Helen Carter", to: "Johan Lenonian", date: "12 January 2004",
+  subject: "Records review responsibilities", important: true,
+  body: "Hi Johan,\n\nWelcome to the Records Audit and Review Department.\n\nAs a Records Review Officer, your responsibility is to ensure that the information recorded in our electronic system accurately reflects the original documentation submitted by the residential care facilities under our supervision.\n\nYour assigned cases will be available through the Records application on your workstation. The corresponding physical folders are stored in the archive and can be located using their individual reference numbers.\n\nAssigned case folders can be retrieved from the cabinet marked B / Ledgers using the four-digit case reference.\n\nFor each assigned case, you are expected to examine the original documentation and compare it against the electronic summary.\n\nIf the information is consistent and there are no outstanding concerns, you may approve the case. If you identify discrepancies, missing information or matters requiring further assessment, the case should be returned for further review.\n\nYou are not expected to conduct clinical assessments yourself. Your responsibility is to identify matters that may require further attention.\n\nApproval confirms that the electronic record accurately reflects the supporting documentation; it does not constitute approval of any clinical treatment or decision.\n\nAs agreed, you may complete your assigned workload outside normal office hours, provided all outstanding reviews are submitted before you leave.\n\nPlease let me know if you have any questions.\n\nKind regards,\nHelen Carter\nRecords Audit and Review Department",
+};
+messages[0].thread = [induction, { ...messages[0] }];
+messages[2].from = "Sarah";
+messages[2].thread = [{ ...messages[2] }, {
+  from: "Johan Lenonian", to: "Sarah", date: "18 October 2004", subject: "Re: Have you heard from Michael?",
+  body: "No, nothing yet. I haven't heard from him either.\n\nI'll let you know if I do.\n\nJohan",
+}];
+const michaelUpdate = messages[3], assignments = messages[4];
+messages.splice(3, 2, {
+  ...michaelUpdate,
+  subject: assignments.subject,
+  thread: [assignments, michaelUpdate],
+});
+messages.push(
+  {from:"Daniel Foster",to:"All Staff",date:"20 October 2004",subject:"Office printer",body:"Hi all,\n\nThe printer in the main office is jamming again when using the lower paper tray. Please use the upper tray until someone from Information Services has had a look at it.\n\nI've logged a maintenance request.\n\nThanks,\nDaniel"},
+  {from:"Sarah",to:"Johan Lenonian",date:"21 October 2004",subject:"Coffee",body:"Johan,\n\nThere's another tin of coffee in the cupboard above the sink. I bought it yesterday.\n\nHelp yourself if you're working late.\n\nSarah"},
+  {from:"Helen Carter",to:"Records Audit and Review",date:"28 September 2004",subject:"Returning case folders",body:"Hi all,\n\nPlease make sure physical case folders are returned to their original cabinet after use.\n\nWe had two folders reported missing last week that were subsequently found on people's desks.\n\nPlease do not leave confidential records unattended overnight.\n\nThanks,\nHelen"},
+  {from:"Michael Bennett",to:"Johan Lenonian",date:"6 October 2004",subject:"Friday",body:"Johan,\n\nA few of us are going out after work on Friday. Sarah asked me to see if you wanted to come along.\n\nI know you usually work late, but the offer's there.\n\nMichael"},
+  {from:"Michael Bennett",to:"Johan Lenonian",date:"29 September 2004",subject:"Older records",body:"Johan,\n\nHave you noticed any older approved cases appearing in the recent correspondence lists?\n\nI've come across a couple while checking the August records. I'm going through the original files to see whether anything was missed.\n\nLet me know if you've had the same issue.\n\nMichael"}
+);
+const pinned = messages.shift();
+messages.sort((a,b) => Date.parse(b.date) - Date.parse(a.date));
+messages.unshift(pinned);
+let selectedMail = 0, threadIndex = 0, mailOffset = 0, mailLimit = 0, inboxOffset = 0;
+const mailTrack = { x: 768, y: 225, width: 16, height: 292 };
+const inboxTrack = { x: 233, y: 131, width: 16, height: 396 };
+const inboxLimit = Math.max(0, (messages.length - 1) * 56 - inboxTrack.height);
+let mailDrag = null;
+function scrollThumb(track, offset, limit) {
+  const height = Math.max(24, track.height * track.height / (track.height + limit));
+  return { height, y: track.y + (track.height - height) * (limit ? offset / limit : 0) };
+}
+export function scrollEmail(delta, x = 800) {
+  if (x < 252) inboxOffset = Math.max(0, Math.min(inboxLimit, inboxOffset + delta));
+  else mailOffset = Math.max(0, Math.min(mailLimit, mailOffset + delta));
+}
+export function startEmailScroll(x, y) {
+  const track = x >= inboxTrack.x && x <= inboxTrack.x + inboxTrack.width ? inboxTrack : mailTrack;
+  const limit = track === inboxTrack ? inboxLimit : mailLimit;
+  const offset = track === inboxTrack ? inboxOffset : mailOffset;
+  if (!limit || x < track.x || x > track.x + track.width || y < track.y || y > track.y + track.height) return false;
+  const thumb = scrollThumb(track, offset, limit);
+  mailDrag = {track, grab: y >= thumb.y && y <= thumb.y + thumb.height ? y - thumb.y : thumb.height / 2};
+  dragEmailScroll(y); return true;
+}
+export function dragEmailScroll(y) {
+  if (!mailDrag) return false;
+  const {track, grab} = mailDrag, limit = track === inboxTrack ? inboxLimit : mailLimit;
+  const offset = track === inboxTrack ? inboxOffset : mailOffset;
+  const travel = track.height - scrollThumb(track, offset, limit).height;
+  const next = Math.max(0, Math.min(limit, (y - track.y - grab) / travel * limit));
+  if (track === inboxTrack) inboxOffset = next; else mailOffset = next;
+  return true;
+}
+export function endEmailScroll() { mailDrag = null; }
 function mailDate(message, short = false) {
   const [day, month, year] = message.date.split(" ");
   const today =
-    shift.time.slice(0, 10) === year + "-10-" + day.padStart(2, "0");
+    shift.time.slice(0, 10) === year + "-" + String(["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"].indexOf(month) + 1).padStart(2, "0") + "-" + day.padStart(2, "0");
   if (short) return today ? "Today" : day + " " + month.slice(0, 3);
   return today ? "Today, " + message.date : message.date;
 }
@@ -364,24 +430,29 @@ export function emailUI(ui) {
   pane(rect, 12, 74, 240, 455);
   pane(rect, 262, 74, 526, 455);
   messages.forEach((m, i) => {
-    const y = 75 + i * 64,
-      active = i === selectedMail;
-    if (active) rect(13, y, 238, 63, "#d7e8ff");
-    rect(13, y + 63, 238, 1, "#d7e1eb");
+    const y = i === 0 ? 75 : 131 + (i - 1) * 56 - inboxOffset;
+    const top = i === 0 ? 75 : 131, bottom = i === 0 ? 131 : 527;
+    if (y + 55 <= top || y >= bottom) return;
+    const active = i === selectedMail;
+    c.save(); c.beginPath(); c.rect(13, top, 219, bottom - top); c.clip();
+    if (active) rect(13, y, 219, 55, "#d7e8ff");
+    rect(13, y + 55, 219, 1, "#d7e1eb");
     if (m.important) label("!", 19, y + 23, 17, "#bd251b", "bold");
     label(m.from, 32, y + 23, 14, ink, m.important ? "bold" : "");
-    endLabel(ui, mailDate(m, true), 240, y + 23, 12, "#405b77");
-    label(
-      m.subject,
-      32,
-      y + 45,
-      13,
-      active ? blue : "#475869",
-      m.important ? "bold" : "",
-    );
-    hit(13, y, 238, 63, () => (selectedMail = i));
+    endLabel(ui, mailDate(m, true), 226, y + 23, 12, "#405b77");
+    label(m.subject, 32, y + 45, 13, active ? blue : "#475869", m.important ? "bold" : "");
+    c.restore();
+    hit(13, Math.max(top, y), 219, Math.min(bottom, y + 55) - Math.max(top, y), () => { selectedMail = i; threadIndex = mailOffset = 0; });
   });
-  const m = messages[selectedMail];
+  if (inboxLimit) {
+    const thumb = scrollThumb(inboxTrack, inboxOffset, inboxLimit);
+    rect(inboxTrack.x, inboxTrack.y, inboxTrack.width, inboxTrack.height, "#d8d6ca");
+    grad(inboxTrack.x + 2, thumb.y, inboxTrack.width - 4, thumb.height, "#fff", "#b3c7e0");
+    hit(inboxTrack.x, inboxTrack.y, inboxTrack.width, inboxTrack.height, (x, y) => { startEmailScroll(x, y); endEmailScroll(); });
+  }
+  const entry = messages[selectedMail];
+  const thread = entry.thread || [entry];
+  const m = thread[threadIndex];
   grad(263, 75, 524, 111, "#fff", "#eaf0f8");
   for (const [i, [key, value]] of [
     ["From", m.from],
@@ -398,10 +469,26 @@ export function emailUI(ui) {
     label("Important", 678, 99, 14, "#9b251a", "bold");
   }
   rect(263, 186, 524, 1, "#bdcada");
-  wrap(label, c, m.body, 279, 212, 492, 15, 19, ink);
+  if (thread.length > 1) {
+    label(`Thread: ${threadIndex + 1} of ${thread.length}`, 279, 207, 13, blue, "bold");
+    if (threadIndex > 0) button(ui, 510, 190, 110, "Previous", () => { threadIndex--; mailOffset = 0; });
+    if (threadIndex < thread.length - 1) button(ui, 631, 190, 140, "Next message", () => { threadIndex++; mailOffset = 0; });
+  }
+  c.save(); c.beginPath(); c.rect(270, 225, 496, 292); c.clip();
+  const bottom = wrap(label, c, m.body, 279, 244 - mailOffset, 478, 15, 19, ink);
+  c.restore();
+  mailLimit = Math.max(0, bottom + mailOffset - 513);
+  if (mailLimit) {
+    const thumb = scrollThumb(mailTrack, mailOffset, mailLimit);
+    rect(mailTrack.x, mailTrack.y, mailTrack.width, mailTrack.height, "#d8d6ca");
+    rect(mailTrack.x, mailTrack.y, 1, mailTrack.height, "#8d9bad");
+    grad(mailTrack.x + 2, thumb.y, mailTrack.width - 4, thumb.height, "#fff", "#b3c7e0");
+    rect(mailTrack.x + 2, thumb.y + thumb.height - 1, mailTrack.width - 4, 1, "#71859e");
+    hit(mailTrack.x, mailTrack.y, mailTrack.width, mailTrack.height, (x, y) => { startEmailScroll(x, y); endEmailScroll(); });
+  }
   statusBar(
     ui,
-    messages.length + " messages",
-    "Message " + (selectedMail + 1) + " of " + messages.length,
+    messages.length + " threads",
+    "Thread " + (selectedMail + 1) + " of " + messages.length,
   );
 }

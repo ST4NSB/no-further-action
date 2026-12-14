@@ -50,6 +50,7 @@ void main(){
  float pool=smoothstep(.22,.62,texture2D(concrete,P.xz*.104).g+grit*.64);
  if(k==3.)albedo*=vec3(.12+grit*4.5)*(1.-.52*pool);
  if(k==4.)albedo*=.38+dirt*1.24;
+ if(k==10.)albedo*=vec3(.39+.75*dirt,.46+.65*dirt,.35+.54*dirt)*(1.-.24*pool);
  if(k==6.)albedo*=.64*smoothstep(.029,.16,grit+.035*dirt);
  if(k==4.&&N.y>.5)albedo*=.78;
  vec3 light=ambient;
@@ -63,7 +64,7 @@ void main(){
  vec3 sodium=i==1||i==8?vec3(.72,.88,1.):vec3(1.,.47,.15);
  float power=28./(1.+len*len)*(1.-smoothstep(8.,16.,len));
  light+=sodium*power*(.15+.85*max(0.,dot(N,l)))*smoothstep(-.55,.43,l.y);
- if(k==3.||k==6.||k==4.){
+ if(k==3.||k==6.||k==4.||k==10.){
  vec3 halfVector=normalize(v+l);
  // Reflections stretch along the line of sight. Break them up with
  // short, crosswise ripples, and lift the specular response in puddles.
@@ -72,11 +73,12 @@ void main(){
  float longitudinal=dot(halfVector.xz,vec2(-across.y,across.x))+.415*(grit-.094);
  float streak=exp(-lateral*lateral*570.-longitudinal*longitudinal*11.);
  float shine=pow(max(0.,dot(wetN,halfVector)),107.);
- spec+=sodium*power*(shine*.58+streak*(.78+pool*3.1))*(k==4.?.14:1.)*(.46+5.*ripple);
+ spec+=sodium*power*(shine*.58+streak*(.78+pool*3.1))*(k==10.?.10:k==4.?.14:1.)*(.46+5.*ripple);
  }
  }
  }
  vec3 rgb=light*albedo*(.62+.69*dirt)+spec;
+ rgb=mix(rgb,vec3(.027,.043,.066),smoothstep(45.,200.,d)*.65);
  if(k==2.){
  // Trace into a shallow virtual room. Desks and vertical shades sit
  // at different depths from the rear wall, so they shift with the view.
@@ -195,54 +197,12 @@ export function street() {
       5,
     );
   }
-  function floorMark(x, z, w, d, color = 0xe3dbc1) {
-    b(color, x, 0.009, z, w, 0.01, d, 6);
-  }
-  function road() {
-    b(0x515965, -81, -0.16, 0, 180, 0.32, 188, 3);
-    for (let s of [-1, 1]) {
-      for (let z = -68; z < 70; z += 2.2) {
-        if (s === -1 && Math.abs(z + 5) < 8.7) continue;
-        b(stone, -20 + s * 10, 0.068, z, 4.7, 0.136, 2.184, 4);
-        b(0xcfcfc6, -20 + s * 7.61, 0.086, z, 0.23, 0.172, 2.176, 4);
-      }
-      for (let z = -64; z < 64; z += 6) {
-        if (Math.abs(z + 5) < 13) continue;
-        floorMark(-20 + s * 3.59, z, 0.13, 2.86);
-        b(iron, -20 + s * 7.19, 0.017, z, 0.44, 0.015, 0.67);
-        for (let k = 0; k < 6; k++)
-          b(trim, -20 + s * 7.19, 0.03, z + 0.1 * k - 0.25, 0.43, 0.01, 0.028);
-      }
-      for (let z of [-29, -15, 5, 21]) lamp(-20 + s * 7.96, z, -s);
-      for (let j = 0; j < 2; j++)
-        floorMark(-20 + j * 0.28, -5 + s * 38, 0.099, 54, 0xe39c30);
-      for (let j = 0; j < 13; j++)
-        floorMark(-26.5 + j * 1.08, -5 + s * 8.93, 0.53, 2.54);
-      floorMark(-20, -5 + s * 10.78, 14.4, 0.28);
-      for (let j = 0; j < 60; j++)
-        b(stone, -30 - j * 2.25, 0.075, -5 + s * 7.25, 2.23, 0.15, 3.04, 4);
-      for (let x of [-35, -49]) lamp(x, -5 + s * 6.54, 1);
-      floorMark(-96, -5 + (s + 1) * 0.12, 128, 0.116, 0xffbc47);
-    }
-    for (let j = 0; j < 11; j++) floorMark(-30, -10 + j, 2.48, 0.46);
-    for (let s of [-1, 1]) {
-      const z = -5 + s * 11;
-      b(iron, -28, 2.53, z, 0.13, 5.06, 0.13);
-      b(iron, -25.5, 4.92, z, 5.2, 0.116, 0.13);
-      for (let x of [-23.4, -26.4]) {
-        b(0x211d19, x, 4.56, z, 0.39, 1.1, 0.37);
-        for (let i = 0; i < 3; i++)
-          b(
-            i === 0 ? 0xff2409 : 0x160c08,
-            x + 0.203,
-            4.9 - i * 0.33,
-            z,
-            0.05,
-            0.22,
-            0.21,
-            i === 0 ? 5 : 0,
-          );
-      }
+  function grounds() {
+    // Damp planted ground around the existing buildings; keep the lamp posts.
+    b(0x5c664f, -81, -0.16, 0, 180, 0.32, 188, 10);
+    for (const side of [-1, 1]) {
+      for (const z of [-29, -15, 5, 21]) lamp(-20 + side * 7.96, z, -side);
+      for (const x of [-35, -49]) lamp(x, -5 + side * 6.54, 1);
     }
   }
   function building(x, z, angle, columns, levels, variant) {
@@ -392,7 +352,7 @@ export function street() {
     });
   }
   local(0, -18, 0, 0, () => {
-    road();
+    grounds();
     building(-32, 14.9, Math.PI / 2, 8, 7, 0);
     building(-32, -22.6, Math.PI / 2, 8, 11, 1);
     building(-45.8, 3.93, Math.PI, 10, 7, 2);

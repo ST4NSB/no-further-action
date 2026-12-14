@@ -343,10 +343,10 @@ export function details() {
     box(aluminum, 0.467, 1, 0.117, 0.081, 0.24, 0.046, 0.006);
     casing();
     box(black, 0, 2.49, 0.082, 0.48, 0.201, 0.155, 0.01);
-    const exit = print("E X I T", "#290805", "#ff4125", 74);
+    const exit = print("E X I T", "#185333", "#f2fff4", 74);
     exit.emissiveMap = exit.map;
-    exit.emissive.set(0xffc7aa);
-    exit.emissiveIntensity = 1.85;
+    exit.emissive.set(0xc5ffd4);
+    exit.emissiveIntensity = 0.8;
     box(exit, 0, 2.49, 0.168, 0.445, 0.178, 0.018);
     group(2.76, 0, 0, 0, noticeboard);
     group(-1.59, 2.06, 0, 0, clock);

@@ -1,25 +1,21 @@
-# Office
+# No Further Action — Demo Game
 
-The seventh floor of Meridian, Chicago. Friday, October 22, 2004 at 9:00 PM.
+No Further Action is a first-person psychological horror demo set in Chicago, Illinois, on the night of October 22–23, 2004. You play Johan Lenonian, a Records Review Officer in Meridian Care Group’s Records Audit and Review Department. Compare electronic records with their physical documentation and complete three assigned case reviews during an overnight shift. Exploration and discoveries are optional; once the reviews are complete, you may leave the office.
 
-The 336 square metre floor has sixteen open workstations and a private director's office. Follow the central aisle east past the additional desks. The kitchen and restroom are on the right, with the archive on the left. One restroom stall is open. The other stalls and the appliances are scenery.
+## Play locally
 
-## Play
-
-Use desktop Google Chrome with hardware acceleration, WebGL 2 and a mouse. Install Node.js 18.17+ and run these commands from this folder.
+Use desktop Google Chrome with hardware acceleration, WebGL 2, a mouse, and Node.js 18.17 or newer. From this folder, run:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [the office](http://127.0.0.1:5173). If the local server is already running, just open the link. On Windows, use npm.cmd if PowerShell blocks npm.ps1.
+Open [the game](http://127.0.0.1:5173) and choose **Start Game**. On Windows, use `npm.cmd` if PowerShell blocks `npm.ps1`. Press F11 for fullscreen.
 
-Choose **Enter office**. Walk with WASD, hold Shift to run, turn with the mouse and press Escape to release the pointer. Find the UV flashlight on Michael Bennett’s desk 04, click it to collect it, then press F to toggle it. The office starts dark. The switch beside the exit powers the open office, director’s office, corridor and warm desk lamp. Find the conference switch just inside its doorway on the right. Kitchen, archive and bathroom switches are beside their doors in the corridor. Aim at a switch and click when prompted. Johan’s working CRT is at desk 05 and starts off. Click its screen to power it and enter the desktop. It stays powered when you leave the desk.
+Move with WASD, hold Shift to run, look with the mouse, and click to interact. Escape pauses exploration or leaves the computer. After acquiring the UV torch, F toggles it. L reopens a recovered document. The computer and office lights begin off.
 
-Open **Records** to review assigned cases in order, or **Email** to read the inbox. Both apps fill the desktop above the taskbar. Open the second app from **Start** and use the taskbar icons to switch between them. The clock advances only when an assigned review is submitted. Escape or **Leave computer** returns to the office. Click Resume if Chrome requires a fresh gesture for pointer lock.
-
-At the archive cabinet, enter the four-digit case number and press **Enter**. Use **←** and **→** to change pages, **Space** to flip a supported page and **Esc** to return the folder to the cabinet. Archive files stay there. If you recover the folded letter, press **L** to inspect it anywhere.
+At Desk 05, turn on the computer to use Records and Email. Assigned cases unlock in order. Retrieve each corresponding folder from the archive cabinet using its four-digit reference and view its first page before submitting a review. Use the document controls or arrow keys to navigate; Space flips a supported page, and Escape closes inspection. Both review decisions count toward the shift. There is no real-time deadline or persistent shift progress.
 
 ## Build and check
 
@@ -46,10 +42,10 @@ With the dev server running, `npm run compare -- after` captures twenty repeatab
 ## Extend
 
 - **office.js** assembles the floor in metres. **geometry.js** groups, transforms and merges static meshes by material. Place props before `batch()` and add a `block(x,z,width,depth)` for each walk obstruction. **models.js**, **peripherals.js**, **props.js**, **details.js**, **dressing.js**, **cartons.js**, **paperwork.js** and **finishes.js** contain furniture, signage and surface detail. Keep interactive meshes separate from batches.
-- **render.js** uses Three.js with cached directional and spot shadows, an indoor reflection probe, baked directional irradiance, depth-based ambient occlusion, screen-space colour bounce, shadowed volumetric scattering, multi-scale bloom, tone mapping, lens distortion and FXAA. It caps the drawing buffer at 1920 x 1200. The switches in **switch.js** independently change lighting, indirect fill and reflections. **occlusion.js** bakes a static density volume for soft contact shadows. **street.js** builds the intersection, street lamps, trees, surrounding buildings and skyline in world space with instanced geometry. **windows.js** renders planar reflections on the glass and **profiles.js** provides extruded frames and curved blinds. **rain.js** places a static water film on the facade by intersecting the camera ray with the glass. Small highlights and refraction follow the pane as you walk past. The street is deliberately empty of vehicles. Windows on neighboring buildings use parallax shading. At rest the camera uses four additional subpixel samples, resetting accumulation after each movement. If adding moving lights or furniture, update the shadow maps and refresh the probe as needed.
+- **render.js** uses Three.js with cached directional and spot shadows, an indoor reflection probe, baked directional irradiance, depth-based ambient occlusion, screen-space colour bounce, shadowed volumetric scattering, multi-scale bloom, tone mapping, lens distortion and FXAA. It caps the drawing buffer at 1920 x 1200. The switches in **switch.js** independently change lighting, indirect fill and reflections. **occlusion.js** bakes a static density volume for soft contact shadows. **street.js** builds exterior terrain, lamps, trees, surrounding buildings and skyline in world space with instanced geometry. **windows.js** renders planar reflections on the glass and **profiles.js** provides extruded frames and curved blinds. **rain.js** animates a water film on exterior glass, and **weather.js** adds falling rain outside. Windows on neighboring buildings use parallax shading. At rest the camera uses four additional subpixel samples, resetting accumulation after each movement. If adding moving lights or furniture, update the shadow maps and refresh the probe as needed.
 - **player.js** handles movement and circle-to-box collision. **main.js** manages pointer lock, raycasting, eased camera transitions, input routing and redraws. Set the dirty flag after a visible change. **sound.js** synthesizes ventilation, electrical hum after a user gesture and plays filtered shoe recordings from **steps/**.
 - **computer.js** paints an 800 × 600 logical desktop at double resolution onto a Three.js texture. Add an app to the launcher, draw its contents and use `hit` for clickable rectangles. Monitor UV coordinates map to this logical canvas. Use `computer.key` for keyboard input.
-- **sites.js** contains the browser's page registry. Add a hostname key with title, short directory label, brand, tag, color, accent and an items array. Each entry is `[heading, body, optionalDestinationHostname]`. The directory discovers registered sites. For custom layouts extend the page renderer in computer.js. Link targets use registry names without protocols.
+- **sites.js** contains a dormant prototype browser page registry; it is not exposed in the demo. Add a hostname key with title, short directory label, brand, tag, color, accent and an items array. Each entry is `[heading, body, optionalDestinationHostname]`. The directory discovers registered sites. For custom layouts extend the page renderer in computer.js. Link targets use registry names without protocols.
 
 - **materials.js** loads the local material maps. **wear.js** blends wall damage and scuffs in world space and adds cracks and chipped paint. The document layouts, labels, ambient sounds and UI are created in code.
 

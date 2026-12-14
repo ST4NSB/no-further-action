@@ -472,6 +472,18 @@ function diningChair(x, z, a) {
   });
 }
 export function kitchen() {
+  // Framed print on the kitchen's entrance wall, facing into the room.
+  group(10.36, 1.86, 1.295, 0, () => {
+    box(0x514638, 0, 0, 0, 0.96, 0.66, 0.035, 0.008);
+    box(0xe4ddca, 0, 0, 0.021, 0.88, 0.58, 0.009);
+    const art = texture(1200, 790, (c) => {
+      c.fillStyle = "#eee9dc"; c.fillRect(0, 0, 1200, 790);
+      c.fillStyle = "#363832"; c.textAlign = "center"; c.font = "68px Georgia";
+      ["One does not become enlightened", "by imagining figures of light,", "but by making the darkness", "conscious."].forEach((line, i) => c.fillText(line, 600, 205 + i * 100, 1100));
+      c.font = "46px Georgia"; c.fillText("— Carl Gustav Jung", 600, 665);
+    });
+    place(new T.PlaneGeometry(0.82, 0.54), new T.MeshStandardMaterial({ map: art, roughness: 0.82 }), 0, 0, 0.028);
+  });
   floor(12.25, 3.6, 6.06, 4.75, 0.385, [
     "#b7b2a1",
     "#bfb9a6",

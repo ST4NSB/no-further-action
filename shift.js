@@ -12,7 +12,11 @@ export const SHIFT_TIMES = Object.freeze([
 export function createShift() {
   const reviews = new Map(), listeners = new Set();
   const secrets = new Set();
+  const inspected = new Set();
   return {
+    inspect(reference) { if (ASSIGNED_REFERENCES.includes(reference)) inspected.add(reference); },
+    isInspected(reference) { return inspected.has(reference); },
+    hasSecret(id) { return secrets.has(id); },
     discover(id) {
       if ((id !== 'drawing' && id !== 'letter') || secrets.has(id)) return false;
       secrets.add(id);
@@ -20,7 +24,7 @@ export function createShift() {
     },
     get secretCount() { return secrets.size; },
     submit(reference, decision, reason = '') {
-      if (reference !== ASSIGNED_REFERENCES[reviews.size]) return false;
+      if (reference !== ASSIGNED_REFERENCES[reviews.size] || !inspected.has(reference)) return false;
       if (decision !== 'approve' && decision !== 'return') return false;
       if (decision === 'return' && !RETURN_REASONS.includes(reason)) return false;
       const review = Object.freeze({ decision, reason: decision === 'return' ? reason : '', timestamp: SHIFT_TIMES[reviews.size + 1] });

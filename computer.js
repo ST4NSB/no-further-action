@@ -1,5 +1,5 @@
 import { icon } from "./pc-icons.js";
-import { recordsUI, recordsKey, emailUI, shift } from "./records.js";
+import { recordsUI, recordsKey, emailUI, scrollEmail, startEmailScroll, dragEmailScroll, endEmailScroll, shift } from "./records.js";
 import { desktopApps } from "./desktop.js";
 import { connect } from "./circuits.js";
 import * as T from "three";
@@ -448,6 +448,10 @@ function at(x, y) {
   );
 }
 export const computer = {
+  refresh() { draw(); },
+  startScroll(x, y) { if (app !== "Email" || !startEmailScroll(x, y)) return false; draw(); return true; },
+  dragScroll(y) { if (!dragEmailScroll(y)) return false; draw(); return true; },
+  endScroll() { endEmailScroll(); },
   tick() {
     if (app === "Pairs" && apps.tick()) {
       draw();
@@ -495,8 +499,9 @@ export const computer = {
     } else if (["PageUp", "PageDown", "ArrowUp", "ArrowDown"].includes(e.key))
       this.scroll(e.key.endsWith("Up") ? -165 : 165);
   },
-  scroll(d) {
-    if (app === "Internet Explorer") {
+  scroll(d, x = 800) {
+    if (app === "Email") { scrollEmail(d, x); draw(); }
+    else if (app === "Internet Explorer") {
       offset = T.MathUtils.clamp(offset + d, 0, limit);
       draw();
     }

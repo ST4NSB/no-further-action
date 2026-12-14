@@ -1,6 +1,6 @@
 import { settings } from "./settings.js";
 // Quiet room tone and footfalls generated locally, after the first gesture.
-let ctx, air, noise, hum, master;
+let ctx, air, noise, hum, master, rainGain;
 export function updateVolume() { if (master) master.gain.value = settings.volume; }
 function source(rate, volume, cutoff, loop) {
   const sample = ctx.createBufferSource(),
@@ -34,6 +34,19 @@ export function audio() {
   let a = noise.getChannelData(0);
   for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
   air = source(0.82, 0.036, 335, true);
+  // Two long, differently paced noise beds avoid an obvious short loop.
+  const rainBuffer = ctx.createBuffer(1, ctx.sampleRate * 23, ctx.sampleRate);
+  const rainSamples = rainBuffer.getChannelData(0);
+  for (let i = 0; i < rainSamples.length; i++) rainSamples[i] = Math.random() * 2 - 1;
+  rainGain = ctx.createGain();
+  rainGain.gain.value = 0.018;
+  rainGain.connect(master);
+  for (const [rate, cutoff, level] of [[0.83, 480, 0.65], [1.13, 1350, 0.16]]) {
+    const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    source.buffer = rainBuffer; source.loop = true; source.playbackRate.value = rate;
+    filter.type = "lowpass"; filter.frequency.value = cutoff; gain.gain.value = level;
+    source.connect(filter).connect(gain).connect(rainGain); source.start();
+  }
   hum = ctx.createGain();
   hum.connect(master);
   hum.gain.value = 0.006;
@@ -52,6 +65,8 @@ export function ambience(p) {
   const near = Math.exp(-0.6 * Math.hypot(p.x - 7.03, p.z + 2.35));
   air.filter.frequency.setTargetAtTime(310 + near * 510, ctx.currentTime, 0.25);
   hum.gain.setTargetAtTime(0.004 + 0.005 * near, ctx.currentTime, 0.3);
+  const windowNear = Math.exp(-Math.max(0, p.x + 8) * 0.48);
+  rainGain.gain.setTargetAtTime(0.018 + 0.038 * windowNear, ctx.currentTime, 0.6);
 }
 
 const steps = [];

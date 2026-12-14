@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <link rel="icon" href="data:," />
-    <title>Office</title>
+    <title>No Further Action - Demo Game</title>
     <style>
       * {
         box-sizing: border-box;
@@ -113,6 +113,21 @@
       #settings { margin-top: 16px; background: #101318e8; padding: 18px; }
       #settings label { display: block; margin: 10px 0; }
       #settings input { vertical-align: middle; }
+      main {overflow:auto;padding:5vh 7vw;}
+      main h1 {font-family:"Palatino Linotype", "Book Antiqua", Palatino, serif;font-size:clamp(46px,6.4vw,106px);font-weight:400;line-height:1.06;letter-spacing:-.025em;margin:2vh 0 4vh;max-width:90vw}
+      #demo-subtitle {font:600 12px Arial;letter-spacing:4px;color:#d3e4cf;margin:-2.5vh 0 3vh}
+      #menu-actions {display:flex;flex-direction:column;align-items:stretch;gap:8px;width:min(280px,86vw)}
+      #menu-actions[hidden] {display:none}
+      #menu-actions button {text-align:left;margin:0;padding:14px 18px}
+      main button:focus-visible {outline:2px solid #fff;outline-offset:3px}
+      #settings {width:min(420px,86vw);margin:0;padding:20px;}
+      #settings h2 {font:normal 25px Georgia;margin:0 0 18px}
+      #settings label {display:grid;grid-template-columns:1fr minmax(100px, 1fr) 3em;gap:12px;align-items:center;margin:15px 0;font:14px Arial;letter-spacing:0;text-transform:none}
+      #settings output {text-align:right;color:#d3e4cf}
+      #settings-back {margin-top:12px}
+      main footer {max-width:680px;margin-top:3vh;line-height:1.8;text-transform:none;letter-spacing:.5px;font:12px/1.8 Arial;color:#fffc}
+      main footer strong {color:#d3e4cf;font-weight:600}
+      @media (max-height:700px) {main {padding:3vh 5vw} main h1 {font-size:clamp(38px,6vw,72px);margin:1vh 0 2vh} main footer {margin-top:1.5vh} #menu-actions button {padding:10px 15px}}
       #inspection:not([hidden]) {
         position:fixed;inset:0;display:grid;grid-template-columns:52% 48%;
         align-items:center;background:#080b102b;backdrop-filter:blur(4px);
@@ -165,6 +180,13 @@
       #stock:not(.folder) canvas {box-shadow:none}
       #stock:not(.folder) span {display:none}
       #new-game {margin-left:8px}
+      #objective {position:fixed;top:24px;left:24px;padding:12px 16px;background:#101318c9;border-left:2px solid #bedba4;color:#fff9eb;font:15px/1.4 Arial;pointer-events:none}
+      #ending {position:fixed;inset:0;z-index:10;background:#000;opacity:0;transition:opacity 1s ease;overflow:auto;padding:8vh max(8vw,24px);color:#e9e7df}
+      #ending.visible {opacity:1}
+      #ending h2 {font:normal clamp(40px,5vw,68px) Georgia;margin:0 0 32px}
+      #ending p {font:16px/1.6 Arial}
+      #ending button {font:14px Arial;letter-spacing:0;text-transform:none;padding:10px 14px;margin:6px 8px 6px 0}
+      #ending .secret {margin:25px 0}
       [hidden] {
         display: none;
       }
@@ -173,19 +195,34 @@
   <body>
     <main>
       <small>Friday &nbsp; October 22, 2004</small>
-      <h1>Office</h1>
-      <button disabled>Loading office</button>
-      <button hidden id="new-game">New game</button>
-      <button id="settings-toggle" type="button">Settings</button>
+      <h1>No Further Action</h1>
+      <div id="demo-subtitle">DEMO</div>
+      <div id="menu-actions">
+        <button disabled id="start-game">Loading office</button>
+        <button hidden id="new-game">New game</button>
+        <button id="settings-toggle" type="button">Settings</button>
+      </div>
       <div id="settings" hidden>
-        <label>Master volume <input id="volume" type="range" min="0" max="1" step="0.05" /></label>
-        <label>Mouse sensitivity <input id="sensitivity" type="range" min="0.5" max="2" step="0.05" /></label>
+        <h2>Settings</h2>
+        <label>Master volume <input id="volume" type="range" min="0" max="1" step="0.05" /><output id="volume-value" for="volume"></output></label>
+        <label>Mouse sensitivity <input id="sensitivity" type="range" min="0.5" max="2" step="0.05" /><output id="sensitivity-value" for="sensitivity"></output></label>
+        <button id="settings-back" type="button">Back</button>
       </div>
       <footer>
-        WASD &nbsp; Move　 /　 Shift &nbsp; Run　 /　 F &nbsp; UV　 /　 Mouse &nbsp; Look　 /　 Click &nbsp; Interact　 /　 L &nbsp; Letter　 /　 Click &nbsp; Wall switch &nbsp; / &nbsp; Esc &nbsp; Pause
+        <strong>Controls</strong><br>
+        WASD &nbsp; Move &nbsp; / &nbsp; Shift &nbsp; Run &nbsp; / &nbsp; Mouse &nbsp; Look &nbsp; / &nbsp; Click &nbsp; Interact<br>
+        Esc &nbsp; Pause or leave computer &nbsp; / &nbsp; F &nbsp; UV torch, once found &nbsp; / &nbsp; L &nbsp; Medical note, once found<br>
+        For the best experience, press F11 for fullscreen.
       </footer>
     </main>
     <div hidden id="dot"></div>
+    <aside id="objective" hidden aria-live="polite"></aside>
+    <section id="ending" hidden aria-label="Shift complete">
+      <h2>Shift complete</h2>
+      <p>Cases reviewed: 3/3<br><span id="secret-total"></span></p>
+      <div id="ending-secrets"></div>
+      <button id="return-menu">Return to Main Menu</button>
+    </section>
     <div hidden id="hint">Click to use computer</div>
     <button hidden id="leave">Esc　 Leave computer</button>
     <section hidden id="inspection" aria-label="Document inspection">

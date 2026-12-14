@@ -69,6 +69,7 @@ export function rainMap() {
 }
 export const glazing = `
 uniform sampler2D rain;
+uniform float weatherTime;
 vec3 windowView(vec3 wp,vec2 screen,vec3 sharp){
  vec3 eye=worldFromView[3].xyz;
  vec3 ray=wp-eye;
@@ -76,7 +77,13 @@ vec3 windowView(vec3 wp,vec2 screen,vec3 sharp){
  vec2 edge=abs(fract(pane*.5-vec2(0.,.375))-.5);
  float rim=smoothstep(.33,.51,max(edge.x,edge.y));
  vec2 coord=pane*.725+floor(pane.x*.5)*vec2(.13,.317);
- vec4 drop=texture2D(rain,coord);
+ vec4 still=texture2D(rain,coord);
+ float paneId=floor(pane.x*.5);
+ vec2 moving=coord*1.35+vec2(paneId*.173,weatherTime*(.028+.004*mod(abs(paneId),4.)));
+ vec4 sliding=texture2D(rain,moving);
+ float run=smoothstep(.08,.38,max(sliding.a,sliding.b));
+ vec4 drop=mix(still,sliding,run*.68);
+ drop.a=max(still.a*.68,sliding.a*.45);
  vec2 slope=drop.rg-128./255.;
  vec2 shift=vec2(dot(worldFromView[0].zy,slope),dot(worldFromView[1].zy,slope));
  float distant=smoothstep(18.,74.,length(ray));

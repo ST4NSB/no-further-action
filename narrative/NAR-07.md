@@ -1,13 +1,23 @@
 # Case 0261 — approved interviews and supporting pages
 
+
 ## Electronic record
 Status: Approved. Reviewed by: Michael Bennett. Further action: None required.
+
+## Original referral form
+Referring care worker: Mara Quinn
+Receiving psychologist: Dr. Clara Bell
+
+The resident has experienced recurring difficulty sleeping and has become increasingly distressed during the evening.
+
+Care staff have reported changes in her interactions with adults at the facility, including reluctance to approach previously familiar members of staff.
+
+Psychological assessment is requested to establish the nature of these concerns and identify appropriate support.
 
 ## Folder page 1 — Case overview
 A girl in residential childcare was referred for psychological support after difficulty sleeping, distress and increasing distrust of adults. She reported scratching inside the walls and seeing someone outside her bedroom at night. She also said that some adults had been replaced. These reports were recorded without a definitive explanation.
 
 ## Folder page 2 — Initial interview
-
 Psychologist: Have you been sleeping any better?
 
 Child: No.
@@ -42,6 +52,18 @@ Psychologist: Have you spoken to her about it?
 
 Child: She says it was never there.
 
+Psychologist: Are you sure it was Mrs Collins?
+
+Child: Yes.
+
+Psychologist: Do you remember how she got the scar?
+
+Child: She told me before.
+
+Psychologist: What did she tell you?
+
+Child: She cut her hand when she was little.
+
 ...
 
 Psychologist: How many people do you think have been replaced?
@@ -49,7 +71,6 @@ Psychologist: How many people do you think have been replaced?
 Child: I don't know. I'm not good at telling anymore.
 
 ## Folder page 3 — Follow-up interview
-
 Psychologist: How have you been feeling since our last meeting?
 
 Child: Better.
@@ -81,3 +102,14 @@ The child received psychological support and prescribed medication. Subsequent a
 
 ## Folder page 5 — Final assessment
 The documented treatment progress supports the facility's conclusion. Michael Bennett approved the record on the available evidence. No further action was required at the time of review.
+
+## Administrative review sheet
+The electronic record has been reviewed against the original documentation supplied by the facility.
+
+The documented treatment progress is consistent with the facility's recorded assessment. Ongoing support and monitoring remain the responsibility of the facility.
+
+No outstanding documentation discrepancies were identified at the time of review.
+
+Administrative status: Approved
+Further action: None required
+Reviewer: Michael Bennett

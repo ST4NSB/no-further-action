@@ -92,9 +92,9 @@ function stamp(c, t, x, y) {
   c.restore();
 }
 const report = page((c, t, r, p) => {
-  header(t, r, "Quarterly sales review", "Finance    /    working copy");
+  header(t, r, "Quarterly review register", "Records Audit and Review    /    working copy");
   p(
-    "Sales in the Midwest recovered in September. The figures below exclude returns received after the end of the quarter.",
+    "The chart summarises review activity for the first three quarters. The register excludes files received after the end of September.",
     242,
   );
   r(62, 505, 545, 2);
@@ -109,7 +109,7 @@ const report = page((c, t, r, p) => {
   });
   r(55, 571, 568, 34, blue);
   t(
-    "Territory             July             August         September        Q3 total",
+    "Category             July             August         September        Q3 total",
     65,
     594,
     16,
@@ -117,9 +117,9 @@ const report = page((c, t, r, p) => {
     "#fff",
   );
   [
-    "Chicago          44,810           62,150           68,230          175,190",
-    "Milwaukee        12,480           12,240           16,510           41,230",
-    "Detroit          27,425           31,900           34,485           93,810",
+    "Residential       44               62               68              174",
+    "Childcare         12               12               16               40",
+    "Supported living  27               31               34               92",
   ].forEach((s, i) => {
     t(s, 63, 630 + 36 * i, 16, "Courier New");
     r(57, 641 + 36 * i, 563, 1, "#838996");
@@ -171,7 +171,7 @@ page((c, t, r) => {
   t("Meridian  /  Purchasing", 52, 225, 22, "Georgia");
   t("Floor 7, Chicago", 52, 256);
   t("No.    044792", 458, 185, 20, "Courier New");
-  t("10 / 07 / 04", 458, 219, 18, "Courier New");
+  t("07/10/2004", 458, 219, 18, "Courier New");
   r(48, 301, 578, 37, ink);
   t(
     "Qty          Item description                             Unit              Amount",
@@ -221,7 +221,7 @@ page((c, t, r) => {
     if (i % 2 === 0) r(48, y - 25, 582, 40, "#c7d2d6");
     t(s, 59, y, 19);
     t(
-      ["Facilities", "Payroll", "Support", "Sales", "Accounts"][i % 5],
+      ["Facilities", "Payroll", "Support", "Records", "Accounts"][i % 5],
       321,
       y,
       18,

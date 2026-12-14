@@ -6,7 +6,7 @@ import { channels, connect } from "./circuits.js";
 import { lightAt } from "./transport.js";
 import { uvState, toggleUV } from "./uv.js";
 import { shift } from "./records.js";
-import { folders, letter, message, paint } from "./paper.js";
+import { folders, letter, message, paint, pageMetadata, isDrawing } from "./paper.js";
 
 const $ = (s) => document.querySelector(s);
 const overlay = $("#inspection"),
@@ -20,10 +20,7 @@ const cabinet = new T.Box3(
   new T.Vector3(13.23, 0.04, -5.51),
   new T.Vector3(16.45, 1.71, -5.12),
 );
-const planter = new T.Box3(
-  new T.Vector3(-7.65, 0.02, -5.62),
-  new T.Vector3(-7.13, 1.72, -5.1),
-);
+const soil = new T.Plane(new T.Vector3(0, 1, 0), -0.433);
 const hit = new T.Vector3();
 const folded = new T.Mesh(
   new T.BoxGeometry(0.091, 0.003, 0.056),
@@ -45,14 +42,16 @@ export function facingDocument(ray) {
   const { x, z } = ray.origin;
   if (z > -5.12 && (z < -3.95 || x > 15.93) && x > 13.12 && near(cabinet, 1.85))
     return "Retrieve archive folder";
-  if (z < -2.72 && x < -6.79 && near(planter, 2.1))
-    return retrieved ? "Inspect folded letter" : "Search the loose soil";
+  if (!retrieved && z < -2.72 && x < -6.79 && ray.direction.y < -0.1 &&
+      ray.intersectPlane(soil, hit) && hit.distanceTo(ray.origin) < 2.1 &&
+      Math.hypot(hit.x + 7.39, hit.z + 5.36) <= 0.215)
+    return "Search the loose soil";
   return "";
 }
 export function showHeld(walking) {
   held.hidden = !walking;
   held.replaceChildren();
-  for (const [key, action] of [["Shift", "Run"], ...(uvState().owned ? [["F", "Flashlight"]] : []), ...(retrieved ? [["L", "Medical Note"]] : [])]) {
+  for (const [key, action] of [["Shift", "Run"], ...(uvState().owned ? [["F", "UV torch"]] : []), ...(retrieved ? [["L", "Medical Note"]] : [])]) {
     const line = document.createElement("div");
     const label = document.createElement("span");
     label.textContent = key;
@@ -76,7 +75,7 @@ function award(id) {
   notice.querySelector("span").textContent = shift.secretCount + "/2 secrets found";
   notice.hidden = false;
   clearTimeout(timer);
-  timer = setTimeout(() => (notice.hidden = true), 6000);
+  timer = setTimeout(() => (notice.hidden = true), 8000);
   discoverySound();
 }
 function display() {
@@ -84,7 +83,7 @@ function display() {
   article.hidden = $("#sheet").hidden = false;
   const list = readingLetter ? [letter] : folders[ref],
     page = list[index];
-  const drawing = page === folders["0248"][3];
+  const drawing = isDrawing(page);
   const p = camera
     .getWorldDirection(new T.Vector3())
     .multiplyScalar(0.32)
@@ -102,6 +101,7 @@ function display() {
     uvState().enabled,
     reveal,
   );
+  if (!readingLetter && index === 0) shift.inspect(ref);
   stock.classList.toggle("folder", !readingLetter);
   stock.querySelector("span").textContent = ref;
   stock.style.setProperty("--level", brightness);
@@ -121,7 +121,7 @@ function display() {
         ? message
         : "A pencil arrow points down the page."
       : "A child stands alone in a garden. His mother watches through a window of the house behind him."
-    : page.text;
+    : (readingLetter ? "" : pageMetadata(ref, index) + "\n\n") + page.text;
   copy.scrollTop = 0;
   $("#prev").disabled = !index;
   $("#next").disabled = index >= list.length - 1;
@@ -154,7 +154,7 @@ function navigate(step) {
   display();
 }
 function turn() {
-  if (!readingLetter && ref === "0248" && index === 3) {
+  if (!readingLetter && ref === "0248" && isDrawing(folders[ref][index])) {
     reverse = !reverse;
     display();
   }
@@ -187,13 +187,11 @@ export function inspect(action) {
   if (action === "Search the loose soil") {
     retrieved = true;
     folded.visible = false;
-    showHeld(true);
-    return false;
   }
   const archive = action === "Retrieve archive folder";
   if (
     !archive &&
-    !(retrieved && (action === "KeyL" || action === "Inspect folded letter"))
+    !(retrieved && (action === "KeyL" || action === "Search the loose soil"))
   )
     return false;
   overlay.hidden = false;

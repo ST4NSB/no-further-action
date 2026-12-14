@@ -124,17 +124,17 @@ function entry(left, right, z, door, title, paint) {
   });
 }
 const titles = [
-  "ACCOUNTING",
-  "TAX GUIDE",
-  "CONTRACTS",
-  "CASE LAW",
-  "YEARBOOK",
+  "CARE RECORDS",
+  "INCIDENTS",
+  "CASE REVIEWS",
+  "SAFEGUARDING",
+  "ASSESSMENTS",
   "REGULATIONS",
-  "MARKETS",
+  "RETENTION",
   "DIRECTORY",
   "HANDBOOK",
   "AUDIT",
-  "CHICAGO",
+  "ARCHIVE",
   "PROCEDURES",
 ];
 const bindings = titles.map((title, i) => {
@@ -353,7 +353,7 @@ function diploma(x, y, title) {
       c.font = "22px Georgia";
       c.fillText("In recognition of distinguished service", 320, 160);
       c.font = "italic 46px Georgia";
-      c.fillText("Daniel Whitmore", 320, 242);
+      c.fillText("Daniel Mercer", 320, 242);
       c.font = "20px Georgia";
       c.fillText("Chicago, Illinois     1998", 320, 313);
       c.fillStyle = "#bc8b32";
@@ -394,9 +394,9 @@ export function executiveSuite() {
     box(0x925f28, 0, 0.679, -0.458, 1.91, 0.013, 0.008);
   });
   group(0.81, 0, -4.03, 0, () =>
-    sign("D. WHITMORE", -0.58, 0.823, 0.377, 0.448),
+    sign("D. MERCER", -0.58, 0.823, 0.377, 0.448),
   );
-  diploma(0.42, 1.83, "Meridian Partners");
+  diploma(0.42, 1.83, "Meridian Care Group");
   diploma(1.208, 1.83, "Service Award");
   palm(3, -5.37);
   chair(-0.227, -3.14, Math.PI - 0.33);

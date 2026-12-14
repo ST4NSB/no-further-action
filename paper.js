@@ -4,6 +4,7 @@ import a from "./narrative/NAR-04.md";
 import b from "./narrative/NAR-05.md";
 import c from "./narrative/NAR-06.md";
 import d from "./narrative/NAR-07.md";
+import identities from "./narrative/case-identities.json" assert { type: "json" };
 
 function pages(markdown) {
   return markdown
@@ -27,18 +28,12 @@ export const folders = Object.fromEntries(
 export const letter = pages(med)[0];
 export const message =
   "THAT IS NOT MUM\n\nSHE SAID IF I DIDNT LIE\n\nSHE WOULD GET ANOTHER ME";
-const dates = {
-  "0246": ["12/10/2004", "14/10/2004"],
-  "0247": ["14/10/2004", "16/10/2004"],
-  "0248": ["06/09/2004", "08/09/2004", "23/09/2004", "", "30/09/2004"],
-  "0261": [
-    "09/02/2004",
-    "10/02/2004",
-    "16/03/2004",
-    "18/03/2004",
-    "25/03/2004",
-  ],
-};
+export const dates = Object.fromEntries(Object.entries(identities).map(([ref, info]) => [ref, info.pages.map(page => page[0])]));
+export function pageMetadata(ref, index) {
+  const info = identities[ref], [date, author] = info.pages[index];
+  return `Meridian Care Group\nFacility: ${info.facility}\nResident: ${info.resident}  |  ID: ${info.identifier}\nDate of birth: ${info.dob}  |  Age: ${info.age}\nDate: ${date}\nAuthor: ${author}`;
+}
+export function isDrawing(page) { return page === folders["0248"].find(p => p.title === "Child's drawing"); }
 
 function drawing(ctx, r) {
   // Broken crayon trails with grain, uneven coverage and overlapping passes.
@@ -180,51 +175,58 @@ function drawing(ctx, r) {
 function printPage(ctx, ref, index, page) {
   const medical = page === letter;
   ctx.fillStyle = "#25282a";
-  let y = 171;
   if (!medical) {
     ctx.font = "bold 27px Arial";
-    ctx.fillText("CASE RECORD", 105, 114);
-    ctx.font = "25px monospace";
-    ctx.fillText("REF  " + ref + "     " + dates[ref][index], 714, 114);
-    ctx.fillRect(105, 138, 990, 3);
-    ctx.font = "bold 50px Georgia";
-    ctx.fillText(page.title, 105, 227);
-    y = 312;
+    ctx.fillText("MERIDIAN CARE GROUP  /  CASE RECORD", 105, 94);
+    ctx.font = "25px monospace"; ctx.fillText("REF  " + ref, 895, 94);
+    ctx.fillRect(105, 116, 990, 3);
+    ctx.font = "bold 46px Georgia"; ctx.fillText(page.title, 105, 180, 990);
+    const info = pageMetadata(ref, index).split("\n").slice(1);
+    ctx.font = "26px Arial";
+    info.forEach((line, i) => ctx.fillText(line, 105, 230 + i * 36, 990));
+    ctx.fillRect(105, 420, 990, 1);
   }
-  const blocks = page.text.split("\n\n");
-  for (const [i, paragraph] of blocks.entries()) {
-    ctx.font = medical && !i ? "bold 30px Arial" : '32px "Times New Roman"';
-    let row = "";
-    for (const word of paragraph.split(" ")) {
-      if (ctx.measureText(row + word).width > 988) {
-        ctx.fillText(row, 105, y);
-        y += 43;
-        row = "";
+  if (medical) {
+    let y = 171;
+    for (const [i, paragraph] of page.text.split("\n\n").entries()) {
+      ctx.font = i ? '32px "Times New Roman"' : "bold 30px Arial";
+      let row = "";
+      for (const word of paragraph.split(" ")) {
+        if (ctx.measureText(row + word).width > 988) { ctx.fillText(row,105,y); y += 43; row = ""; }
+        row += word + " ";
       }
-      row += word + " ";
+      if (i === page.text.split("\n\n").length - 1) {
+        ctx.save(); ctx.translate(102,y+15); ctx.rotate(-.08); ctx.strokeStyle="#273453"; ctx.lineWidth=3;
+        ctx.stroke(new Path2D("M0 56Q72 -44 38 55L29 37L74 21Q56 74 105 0Q82 96 138 8Q88 85 154 30Q125 67 179 28Q149 74 210 38L284 29M42 64L207 53")); ctx.restore();
+      }
+      ctx.fillText(row,105,y,990); y += 82;
     }
-    if (medical && i === blocks.length - 1) {
-      ctx.save();
-      ctx.translate(102, y + 15);
-      ctx.rotate(-0.08);
-      ctx.strokeStyle = "#273453";
-      ctx.lineWidth = 3;
-      ctx.stroke(
-        new Path2D(
-          "M0 56Q72 -44 38 55L29 37L74 21Q56 74 105 0Q82 96 138 8Q88 85 154 30Q125 67 179 28Q149 74 210 38L284 29M42 64L207 53",
-        ),
-      );
-      ctx.restore();
+    return;
+  }
+  const paragraphs = page.text.split("\n\n");
+  function linesFor(width) {
+    const lines = [];
+    for (const paragraph of paragraphs) {
+      let row = "";
+      for (const word of paragraph.split(/\s+/)) {
+        if (row && ctx.measureText(row + " " + word).width > width) { lines.push(row); row = ""; }
+        row += (row ? " " : "") + word;
+      }
+      lines.push(row, "");
     }
-    ctx.fillText(row, 105, y, 990);
-    y += medical ? 82 : blocks.length > 17 ? 57 : 65;
+    return lines;
   }
-  if (!medical) {
-    ctx.fillRect(105, 1553, 990, 1);
-    ctx.font = "23px monospace";
-    ctx.fillText("CONFIDENTIAL", 105, 1599);
-    ctx.fillText(ref + "  /  0" + (index + 1), 914, 1599);
-  }
+  ctx.font = '29px "Times New Roman"';
+  let lines = linesFor(990), columns = 1;
+  if (lines.length * 36 > 1050) { columns = 2; lines = linesFor(470); }
+  const perColumn = Math.ceil(lines.length / columns);
+  const leading = Math.min(36, 1050 / Math.max(1, perColumn));
+  lines.forEach((line, i) => {
+    const col = Math.floor(i / perColumn), row = i % perColumn;
+    if (line) ctx.fillText(line, 105 + col * 515, 460 + row * leading, columns === 1 ? 990 : 470);
+  });
+  ctx.fillRect(105, 1553, 990, 1);
+  ctx.font = "23px monospace"; ctx.fillText("CONFIDENTIAL", 105, 1599); ctx.fillText(ref + "  /  0" + (index + 1), 914, 1599);
 }
 export function paint(canvas, ref, index, page, reverse, light, uv, reveal) {
   canvas.width = 1200;
@@ -242,7 +244,7 @@ export function paint(canvas, ref, index, page, reverse, light, uv, reveal) {
     ctx.lineCap = "round";
     ctx.lineWidth = 5;
     ctx.stroke(new Path2D("M345 278Q406 436 568 564L491 542M567 563L550 483"));
-  } else if (page === folders["0248"][3]) drawing(ctx, r);
+  } else if (isDrawing(page)) drawing(ctx, r);
   else printPage(ctx, ref, index, page);
   if (page === letter) {
     for (const y of [564, 1131]) {

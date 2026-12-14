@@ -146,6 +146,11 @@ function monitor(screen, deskX, deskZ) {
 const rail = 0x56514b;
 const mat = surface(0x2a4662, "weave", 0.5);
 mat.color.setHex(0x8aa1b3);
+const michaelReminder = new T.MeshStandardMaterial({map: texture(600, 450, c => {
+  c.fillStyle = "#eee2a6"; c.fillRect(0, 0, 600, 450);
+  c.fillStyle = "#273448"; c.font = '72px "Segoe Print", cursive';
+  ["Ask Ann about", "restroom lock", "again."].forEach((line, i) => c.fillText(line, 34, 105 + i * 120));
+}), roughness: 0.9, side: T.DoubleSide});
 export function desk(x, z, screen, v, privateRoom = false) {
   const number = workstationNumber(x, z, privateRoom);
   const michael = number === MICHAEL_DESK.number;
@@ -270,6 +275,10 @@ export function desk(x, z, screen, v, privateRoom = false) {
     const skew = screen ? 0 : Math.sin(x * 63 + z * 14);
     group(0, 0, 0, 0.059 * skew, () => keyboard(!!screen));
     group(0, 0, 0, screen ? 0 : (v - 0.5) * 0.41, () => monitor(screen, x, z));
+    // Display lead follows the rear edge down to the tower's rear ports.
+    cord(black, 0.0035, [-0.06, 0.99, -0.16], [-0.08, 0.87, -0.24],
+      [-0.18, 0.77, -0.30], [-0.40, 0.75, -0.31], [-0.57, 0.67, -0.29],
+      [-0.68, 0.53, -0.255]);
     phone(0.208 + 0.095 * skew);
     cord(
       rail,
@@ -298,6 +307,9 @@ export function desk(x, z, screen, v, privateRoom = false) {
         [0.195, 0.769, -0.275],
         [0.067, 0.767, -0.31],
         [0.045, 0.744, -0.305],
+        [-0.25, 0.70, -0.29],
+        [-0.56, 0.61, -0.28],
+        [-0.66, 0.48, -0.255],
       );
     });
     cord(
@@ -307,9 +319,12 @@ export function desk(x, z, screen, v, privateRoom = false) {
       [-0.22, 0.767, 0.181],
       [-0.37, 0.77, -0.1],
       [-0.41, 0.7, -0.31],
+      [-0.57, 0.59, -0.29],
+      [-0.71, 0.43, -0.255],
     );
     // Keep his phone, keyboard and pickup clear; files sit behind the in-tray.
     if (michael) {
+      place(new T.PlaneGeometry(0.25, 0.19), michaelReminder, -0.82, 0.766, -0.25, -Math.PI / 2, 0, -0.04);
       box(0x244d80, 0.72, 0.764, -0.22, 0.25, 0.006, 0.31, 0.002);
       papers(0.72, 0.770, -0.22, 3);
     }

@@ -1,3 +1,7 @@
+import { reflectedEmployee } from "./johan.js";
+import { graphics, quality } from "./graphics.js";
+import { scaleScans } from "./materials.js";
+import { rainCount } from "./weather.js";
 import { vesselShader } from "./cooler.js";
 import { illuminate } from "./panelLight.js";
 import { rainMap, glazing } from "./rain.js";
@@ -100,6 +104,7 @@ scene.add(spill, spill.target);
 export function lighting() {
   const done = new Set();
   const field = bake();
+  reflectedEmployee(scene, scene.children.find(item => item.userData.restroom));
   // Share the same GPU programs across painted, textured and solid props.
   // A neutral texel preserves untextured albedo and roughness.
   const neutral = new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);
@@ -153,6 +158,7 @@ export function lighting() {
           edgeNormals,
         );
       illuminate(s);
+      s.uniforms.shadowSamples = shadowSamples;
       if (m.userData.ior) vesselShader(s, m.userData.ior);
       // A single invalid HDR fragment poisons an entire 128 px bloom tile.
       // Keep the material's diffuse response if an edge-on specular sample
@@ -228,6 +234,11 @@ export function reflections() {
     if (item.userData.restroom) item.camera.layers.enable(2);
   }
   scene.environmentIntensity = 0.56;
+  for (const pane of scene.children.filter(item => item.isReflector)) {
+    const target = pane.getRenderTarget();
+    panes.push({pane, target, width: target.width, height: target.height,
+      bounds: new T.Box3().setFromObject(pane)});
+  }
   installBatchCulling();
 }
 
@@ -271,6 +282,7 @@ const air = `
  uniform sampler2D streetDepth,moonDepth;
  ${roomShader}
  uniform float reading;
+ uniform int airSteps, aoSteps, veilEnd, glassSamples;
  float transmitted(sampler2D depths,vec4 projected){
  vec3 st=projected.xyz/projected.w;
  if(projected.w<=0.||any(lessThan(st,vec3(0.)))||any(greaterThan(st,vec3(1.))))return 0.;
@@ -285,8 +297,8 @@ const air = `
  vec4 startMoon=moonMatrix*vec4(eye,1.),endMoon=moonMatrix*vec4(segment,0.);
  vec4 startStreet=streetMatrix*vec4(eye,1.),endStreet=streetMatrix*vec4(segment,0.);
  float phase=pow(max(0.,dot(normalize(segment),normalize(vec3(-16.,3.55,5.)))),5.);
- for(int i=0;i<12;i++){
- float t=(float(i)+jitter)/12.;
+ for(int i=0;i<airSteps;i++){
+ float t=(float(i)+jitter)/float(airSteps);
  vec3 at=eye+t*segment;
  float moon=transmitted(moonDepth,startMoon+t*endMoon);
  float beam=transmitted(streetDepth,startStreet+t*endStreet);
@@ -302,7 +314,7 @@ const air = `
  float activeLamp=(cell.x==0.&&cell.y>=0.||cell.x== -2.&&cell.y==0.||cell.x== -1.&&cell.y== -1.)?0.:1.;
  energy+=roomPower(at.xz)*activeLamp*vec3(.75,1.,.83)*.016*exp(-2.3*dot(dist,dist));
  }
- return energy*lengthRay/12.;
+ return energy*lengthRay/float(airSteps);
  }
  `;
 const fx = new T.ShaderMaterial({
@@ -315,6 +327,10 @@ const fx = new T.ShaderMaterial({
     moonMatrix: { value: sun.shadow.matrix },
     circuits: { value: power },
     reading: { value: 0 },
+    airSteps: { value: 12 },
+    aoSteps: { value: 12 },
+    veilEnd: { value: 7 },
+    glassSamples: { value: 6 },
     sampleWeight: { value: 1 },
     streetDepth: { value: null },
     moonDepth: { value: null },
@@ -343,8 +359,8 @@ const fx = new T.ShaderMaterial({
  vec3 c=texture2D(src,v).rgb,halo=vec3(0.);
  vec3 bounce=vec3(0.);
  vec3 mist=reading>.5?vec3(0.):atmosphere(p,grain);
- for(int i=0;i<12;i++){
- float t=(float(i)+.5)/12.;
+ for(int i=0;i<aoSteps;i++){
+ float t=(float(i)+.5)/float(aoSteps);
  vec2 dir=vec2(cos(a),sin(a))/size;
  vec3 q=pos(v+dir*(1.+t*t*min(110.,size.y*.36/-p.z)))-p;
  float d=length(q);
@@ -357,6 +373,10 @@ const fx = new T.ShaderMaterial({
  bounce+=min(vec3(.32),adjacent)*facing*(1.-smoothstep(.03,.46,d));
  a+=2.4;
  }
+ float normalization=12./max(1.,float(aoSteps));
+ occ*=normalization;
+ halo*=normalization;
+ bounce*=normalization;
  // Frost distant detail only beyond the exterior window wall.
  vec3 worldPos=(worldFromView*vec4(p,1.)).xyz;
  if(worldPos.x < -8.18){
@@ -368,7 +388,7 @@ const fx = new T.ShaderMaterial({
  if(reading<.5){
  c+=mist+sqrt(max(c,vec3(0.)))*bounce*.0413;
  vec3 veil=vec3(0.);
- for(int j=2;j<=7;j++){
+ for(int j=2;j<=veilEnd;j++){
  float level=float(j);
  vec2 dx=vec2(exp2(level)*.46,0.)/size;
  vec2 dy=vec2(0.,exp2(level)*.46)/size;
@@ -418,12 +438,45 @@ const aa = new T.ShaderMaterial({
 });
 aa.uniforms.tDiffuse.value = aaTarget.texture;
 aaScene.add(new T.Mesh(new T.PlaneGeometry(2, 2), aa));
-export function resize() {
+const panes = [], shadowSamples = { value: 12 };
+const shadowLights = [sun, key, kitchen, meeting, archive, spill];
+let appliedScale, lastTextures;
+export function applyGraphics() {
+  const divisor = quality("shadows", [1, 2, 4, 8]);
+  shadowSamples.value = quality("shadows", [12, 8, 4, 2]);
+  for (const light of shadowLights) {
+    const shadow = light.shadow;
+    const width = (light === sun ? 4096 : 1024) / divisor;
+    if (shadow.mapSize.x === width) continue;
+    shadow.map?.dispose();
+    shadow.map = null;
+    shadow.mapSize.set(width, light === sun ? width / 2 : width);
+    renderer.shadowMap.needsUpdate = true;
+    probeDirty = true;
+  }
+  const ratio = quality("reflection", [1, .75, .5, .375]);
+  for (const {target, width, height} of panes)
+    target.setSize(width * ratio, height * ratio);
+  rainCount(quality("rain", [12500, 8500, 5000, 2500]));
+  fx.uniforms.glassSamples.value = quality("rain", [6, 4, 3, 2]);
+  fx.uniforms.airSteps.value = quality("post", [12, 8, 5, 3]);
+  fx.uniforms.veilEnd.value = quality("post", [7, 5, 3, 1]);
+  fx.uniforms.aoSteps.value = quality("ao", [12, 8, 4, 0]);
+  if (lastTextures !== graphics.textures) {
+    scaleScans(quality("textures", [1, 2, 4]));
+    lastTextures = graphics.textures;
+    probeDirty = true;
+  }
+  invalidateGlass();
+  if (appliedScale !== graphics.scale) resize();
+}
+export function resize(scale = graphics.scale) {
+  appliedScale = scale;
   invalidateGlass();
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(
-    Math.min(
+    (scale / 100) * Math.min(
       Math.max(1.4, devicePixelRatio),
       1920 / innerWidth,
       1200 / innerHeight,
@@ -435,7 +488,6 @@ export function resize() {
   aaTarget.setSize(size.x, size.y);
   aa.uniforms.resolution.value.set(1 / size.x, 1 / size.y);
 }
-resize();
 // Rotated subpixel pattern. Only accumulate when the view is stationary.
 // A new input immediately replaces the prior image, avoiding temporal trails.
 const pattern = [
@@ -456,7 +508,9 @@ export function validateHDR() {
   }
 }
 export function render(reading = false) {
-  remaining = reading ? 0 : pattern.length;
+  const scale = reading ? 100 : graphics.scale;
+  if (scale !== appliedScale) resize(scale);
+  remaining = reading || graphics.aa !== "FXAA + refine" ? 0 : pattern.length;
   fx.uniforms.sampleWeight.value = 1;
   draw(reading);
 }
@@ -486,9 +540,11 @@ function draw(reading) {
   fx.uniforms.weatherTime.value = performance.now() * 0.001;
   if (probeDirty) refreshProbe();
   // Glass caches already track pose and circuit revisions.
-  for (const item of scene.children)
-    if (item.userData.restroom)
-      item.visible = camera.position.x > 14.1 && camera.position.z > -0.95;
+  // Three tests a broad bounding sphere. A flat pane outside the frustum
+  // can otherwise trigger an entire reflection pass with no visible pixels.
+  for (const {pane, bounds} of panes)
+    pane.visible = frustum.intersectsBox(bounds) &&
+      (!pane.userData.restroom || (camera.position.x > 14.1 && camera.position.z > -0.95));
   renderer.setRenderTarget(target);
   renderer.render(scene, camera);
   if (import.meta.env.DEV && checkPixels) {
@@ -505,7 +561,7 @@ function draw(reading) {
   fx.uniforms.moonDepth.value = sun.shadow.map.texture;
   fx.uniforms.streetDepth.value = spill.shadow.map.texture;
   fx.uniforms.reading.value = reading ? 1 : 0;
-  if (reading) {
+  if (reading || graphics.aa === "Off") {
     renderer.setRenderTarget(null);
     renderer.render(post, ortho);
     return;

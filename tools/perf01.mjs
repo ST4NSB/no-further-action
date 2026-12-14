@@ -67,6 +67,14 @@ async function view(name, x, z, a, b, c, bench = false) {
 }
 try {
   const start = Date.now();
+  if (process.env.PRESET) {
+    const { presets } = await import("../graphics.js");
+    await p.addInitScript(
+      (settings) =>
+        localStorage.setItem("office.graphics.v1", JSON.stringify(settings)),
+      presets[process.env.PRESET],
+    );
+  }
   await p.goto("http://127.0.0.1:5173/");
   await p.waitForFunction(() => window.office);
   if (!process.env.SHORT)
@@ -100,6 +108,7 @@ try {
     await browser.close();
     process.exit(process.exitCode || 0);
   }
+  const quick = process.env.QUICK;
   const desks = [
     [4.96, -5.23],
     [7.23, -5.23],
@@ -136,21 +145,20 @@ try {
   if (!process.env.SHORT)
     for (const on of [false, true]) {
       if (on) await lights(all);
-      for (const [name, v] of Object.entries(rooms))
-        await view(
-          name + (on ? "" : "-off"),
-          ...v,
-          on
-            ? [
-                "office",
-                "conference",
-                "kitchen",
-                "mirror",
-                "archive",
-                "window",
-              ].includes(name)
-            : name === "office",
-        );
+      for (const [name, v] of Object.entries(rooms)) {
+        const bench = on
+          ? [
+              "office",
+              "conference",
+              "kitchen",
+              "mirror",
+              "archive",
+              "window",
+            ].includes(name)
+          : name === "office";
+        if (!quick || bench) await view(name + (on ? "" : "-off"), ...v, bench);
+      }
+      if (quick) continue;
       for (const [i, [x, z]] of desks.entries()) {
         let id = "desk" + String(i + 1).padStart(2, "0");
         await view(id + (on ? "" : "-off"), x, z + 1.25, x, 1, z);
@@ -161,7 +169,7 @@ try {
       }
       console.log("rooms", on);
     }
-  if (!process.env.SHORT) {
+  if (!process.env.SHORT && !quick) {
     for (const z of [-5, -3, -1, 1, 3, 5])
       await view("pane" + z, -7.42, z, -29, -3, z);
     await view("ceiling", 0.3, 4.35, -3, 3, 2);

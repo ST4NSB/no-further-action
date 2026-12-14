@@ -34,6 +34,25 @@ const files = {
   cracks: [cracks0],
 };
 export const scans = {};
+const originals = new Map(), copies = [];
+let divisor = 1;
+// Release all GPU references before changing dimensions of shared sources.
+export function scaleScans(factor) {
+  if (factor === divisor) return;
+  divisor = factor;
+  for (const texture of copies) texture.dispose();
+  for (const [texture, image] of originals) {
+    if (factor === 1) texture.image = image;
+    else {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, image.width / factor);
+      canvas.height = Math.max(1, image.height / factor);
+      canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+      texture.image = canvas;
+    }
+  }
+  for (const texture of copies) texture.needsUpdate = true;
+}
 await Promise.all(
   Object.entries(files).map(async ([name, urls]) => {
     scans[name] = await Promise.all(
@@ -41,6 +60,8 @@ await Promise.all(
         const map = await loader.loadAsync(url);
         if (!i) map.colorSpace = T.SRGBColorSpace;
         map.wrapS = map.wrapT = T.RepeatWrapping;
+        originals.set(map, map.image);
+        copies.push(map);
         map.anisotropy = 4;
         return map;
       }),
@@ -58,6 +79,7 @@ export function scanned(color, style, scale) {
   }[style];
   const [map, normalMap, roughnessMap] = scans[id].map((tex) => {
     const t = tex.clone();
+    copies.push(t);
     t.repeat.set(u, v);
     if (id === "wood") {
       t.rotation = Math.PI / 2;

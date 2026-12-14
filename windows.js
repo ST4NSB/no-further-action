@@ -1,3 +1,4 @@
+import { quality } from "./graphics.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import * as T from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
@@ -21,13 +22,14 @@ function cacheReflection(pane) {
     const gap = Math.abs(
       delta.subVectors(camera.position, pane.position).dot(normal),
     );
-    const tolerance = Math.min(0.057, gap * 0.008);
+    const reuse = quality("reflection", [1, 1.2, 1.5, 2]);
+    const tolerance = Math.min(0.057, gap * 0.008) * reuse;
     if (
       stamp === revision &&
       previous.aspect === camera.aspect &&
       previous.position.distanceToSquared(camera.position) <
         Math.max(0.000001, tolerance * tolerance) &&
-      previous.quaternion.angleTo(camera.quaternion) < 0.084
+      previous.quaternion.angleTo(camera.quaternion) < 0.084 * reuse
     )
       return;
     previous.copy(camera, false);

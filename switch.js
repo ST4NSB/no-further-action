@@ -67,11 +67,12 @@ export function installSwitch() {
     });
   }
 }
+const switchPosition = new T.Vector3();
 export function switchAt(ray) {
   for (const { name, rocker, normal } of switches) {
-    const center = rocker.getWorldPosition(new T.Vector3());
     const facing = ray.direction.dot(normal);
     if (facing >= -0.12) continue;
+    const center = rocker.getWorldPosition(switchPosition);
     const distance = center.sub(ray.origin).dot(normal) / facing;
     if (distance <= 0 || distance > 1.72) continue;
     const delta = center.addScaledVector(ray.direction, -distance);

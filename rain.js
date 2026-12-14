@@ -103,11 +103,11 @@ vec3 windowView(vec3 wp,vec2 screen,vec3 sharp){
  // A small disc of confusion beyond the glass, preserving the indoor edges.
  vec2 radius=exp2(lod)*.53/size;
  vec3 filtered=textureLod(src,screen,lod-.65).rgb*2.;
- for(int i=0;i<6;i++){
- float a=float(i)*1.0472+.33;
+ for(int i=0;i<glassSamples;i++){
+ float a=float(i)*(6.2832/float(glassSamples))+.33;
  filtered+=textureLod(src,screen+vec2(cos(a),sin(a))*radius,lod-.75).rgb;
  }
- vec3 city=mix(sharp,filtered*.125,.95+distant*.05);
+ vec3 city=mix(sharp,filtered/(2.+float(glassSamples)),.95+distant*.05);
  vec3 light=textureLod(src,screen,5.).rgb;
  vec3 refracted=textureLod(src,screen+shift*vec2(size.y/size.x,1.)*.037,1.7).rgb;
  float spec=1.-smoothstep(.0,.21,length(slope-vec2(-.105,-.23)));

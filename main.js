@@ -2,6 +2,7 @@ import "./lightData.js";
 import { updateWeather } from "./weather.js";
 import { inspect, closeInspection, inspectionKey, facingDocument, showHeld } from "./inspection.js";
 import { uvPickupAt, collectUV, toggleUV, updateUV, uvState } from "./uv.js";
+import { graphicsMenu, graphics } from "./graphics.js";
 import { settings, setSetting } from "./settings.js";
 import { updateVolume, reviewSound, torchSound } from "./sound.js";
 import { layers } from "./panelLight.js";
@@ -13,6 +14,7 @@ import * as T from "three";
 import {
   camera,
   view,
+  applyGraphics,
   lighting,
   toggleLights,
   reflections,
@@ -46,6 +48,12 @@ for (const name of ["volume", "sensitivity"]) {
 build(screen);
 lighting();
 reflections();
+applyGraphics();
+graphicsMenu(() => {
+  applyGraphics();
+  dirty = true;
+  nextFrame = 0;
+});
 camera.position.set(0.02, 1.58, 4.88);
 camera.rotation.set(-0.141, 0.98, 0);
 const ray = new T.Raycaster(),
@@ -319,7 +327,7 @@ view.onwheel = (e) => {
     dirty = true;
   }
 };
-let weatherFrame = 0;
+let weatherFrame = 0, nextFrame = 0;
 function tick(t) {
   updateWeather(t * 0.001);
   if (!document.hidden && t >= weatherFrame) {
@@ -328,23 +336,28 @@ function tick(t) {
     dirty ||= camera.layers.isEnabled(4);
     weatherFrame = t + 1000/30;
   }
-  const dt = Math.min(0.05, (t - last) / 1000);
+  const dt = Math.min(0.25, (t - last) / 1000);
   last = t;
   if (state === "walk") {
-    dirty = move(dt) || dirty;
+    // Keep collision steps short even when a frame takes longer than 50 ms.
+    const steps = Math.max(1, Math.ceil(dt / 0.05));
+    for (let i = 0; i < steps; i++) dirty = move(dt / steps) || dirty;
     if (objectiveStage < 2 && Math.hypot(camera.position.x - screen.position.x, camera.position.z - screen.position.z) < 2.2) { objectiveStage = 2; updateObjective(); }
-    updateUV();
     if (dirty) {
+      updateUV();
       const wall = facingSwitch();
-      const pickup = facingUV();
-      const target = documentTarget();
+      // facingSwitch prepared the centre ray for all three tests.
+      const pickup = uvPickupAt(ray);
+      const target = facingDocument(ray.ray);
       const exit = facingExit();
-      hint.hidden = !exit && !wall && !pickup && !target && !canUse();
-      hint.textContent = exit ? "Leave office" : wall
+      const hidden = !exit && !wall && !pickup && !target && !canUse();
+      if (hint.hidden !== hidden) hint.hidden = hidden;
+      const prompt = hidden ? "" : exit ? "Leave office" : wall
         ? `Click to turn ${wall === "storage" ? "archive" : wall} lights ${powered(wall) ? "off" : "on"}`
         : pickup ? "Click to collect UV torch" : target ? "Click to " + target.toLowerCase() : powered("crt")
           ? "Click to use computer"
           : "Click to turn on computer";
+      if (hint.textContent !== prompt) hint.textContent = prompt;
     }
   }
   if (state === "in" || state === "out") {
@@ -352,13 +365,19 @@ function tick(t) {
     dirty = true;
   }
   if (state === "pc" && computer.tick()) dirty = true;
+  // Gate only drawing. Input, movement and timers still run every animation frame.
+  requestAnimationFrame(tick);
+  if (graphics.fps) {
+    if (t + 0.5 < nextFrame) return;
+    const interval = 1000 / graphics.fps;
+    nextFrame = (t - nextFrame >= interval ? t : nextFrame) + interval;
+  }
   if (dirty) {
     if (state === "inspect") updateUV();
     ambience(camera.position,camera.rotation.y);
     render(state === "pc");
     dirty = false;
   } else if (state === "walk" || state === "menu") refine();
-  requestAnimationFrame(tick);
 }
 tick(performance.now());
 start.disabled = false;

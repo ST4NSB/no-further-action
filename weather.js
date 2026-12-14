@@ -44,6 +44,7 @@ const material = new T.ShaderMaterial({
     gl_FragColor=vec4(.49,.62,.75,opacity*a);
   }`,
 });
+export function rainCount(n) { geometry.setDrawRange(0, n); }
 const rain = new T.Points(geometry, material);
 geometry.boundingSphere = new T.Sphere(new T.Vector3(-26, 3, 0), 54);
 rain.layers.set(4);

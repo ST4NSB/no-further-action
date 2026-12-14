@@ -4,6 +4,14 @@
 
 No Further Action is a first-person psychological horror demo set in Chicago, Illinois, on the night of October 22–23, 2004. You play Johan Lenonian, a Records Review Officer in Meridian Care Group’s Records Audit and Review Department. Compare electronic records with their physical documentation and complete three assigned case reviews during an overnight shift. Exploration and discoveries are optional; once the reviews are complete, you may leave the office.
 
+## Graphics settings
+
+Open **Settings** from the main menu or press Escape while exploring. **Default** keeps the original released rendering settings and unlimited frame rate. Try **Medium** (80% resolution) on a modest laptop, **Low** (60%) on integrated graphics, or **Very Low** (40%) for the largest reduction. Lower settings can soften small signs and introduce jagged edges. Raise 3D resolution if needed. The computer and document interface stay sharp.
+
+Adjust 3D resolution, shadows, reflections, rain and glass, ambient occlusion, post-processing, surface textures, anti-aliasing and the frame limit (30, 60, 120 or Unlimited). Changing a preset creates **Custom** when the values no longer match a preset. Changes apply immediately. Changing textures or shadows can briefly pause rendering. **Restore Defaults** resets graphics only.
+
+Preferences are local to this browser when storage is available. The game never lowers quality automatically. A 30 FPS limit can help with battery use. Actual speed depends on hardware and browser support for accelerated WebGL 2. Desktop mouse and keyboard controls are required.
+
 ## Play locally
 
 Use desktop Google Chrome with hardware acceleration, WebGL 2, a mouse, and Node.js 18.17 or newer. From this folder, run:

@@ -15,8 +15,8 @@ float getShadow(sampler2D tex, vec2 dimensions, float intensity, float bias, flo
  p.z+=bias;
  vec2 pixel=radius/dimensions;
  float gap=max(0.,p.z-blockerDepth(tex,p.xy));
- float spread=smoothstep(.0,1.,gap*(dimensions.x>2048.?95.:projection.w*44.));
- vec2 axis=pixel*mix(.92,dimensions.x>2048.?2.65:4.15,spread);
+ float spread=smoothstep(.0,1.,gap*(dimensions.x>dimensions.y?95.:projection.w*44.));
+ vec2 axis=pixel*mix(.92,dimensions.x>dimensions.y?2.65:4.15,spread);
  vec2 dir=vec2(1.,0.);
  float sum=0.;
  for(int i=0;i<shadowSamples;i++){

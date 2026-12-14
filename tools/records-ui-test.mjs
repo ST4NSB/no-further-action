@@ -144,3 +144,17 @@ click(43, 106);
 render(emailUI);
 assert.ok(labels.some((l) => l.text === "22 October 2004"));
 assert.ok(!labels.some((l) => l.text.includes("Today")));
+
+for (const [query, expected] of [
+  ...["MED-0187", "MED0187", "MED 0187", "med-0187", "0187", "187"].map(q => [q, "MED-0187"]),
+  ["0261", "0261"], ["261", "0261"],
+]) {
+  render(recordsUI);
+  click(160, 122);
+  for (let i = 0; i < 20; i++) recordsKey({ key: "Backspace" });
+  for (const key of query) recordsKey({ key });
+  recordsKey({ key: "Enter" });
+  render(recordsUI);
+  assert.ok(labels.some(l => l.text === "Reference " + expected), query);
+}
+console.log("Reference normalization checks passed.");

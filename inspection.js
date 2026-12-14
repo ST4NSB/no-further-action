@@ -50,8 +50,15 @@ export function facingDocument(ray) {
   return "";
 }
 export function showHeld(walking) {
-  held.hidden = !walking || !retrieved;
-  held.textContent = "L　Folded letter";
+  held.hidden = !walking;
+  held.replaceChildren();
+  for (const [key, action] of [["Shift", "Run"], ...(uvState().owned ? [["F", "Flashlight"]] : []), ...(retrieved ? [["L", "Medical Note"]] : [])]) {
+    const line = document.createElement("div");
+    const label = document.createElement("span");
+    label.textContent = key;
+    line.append(label, document.createTextNode(" - " + action));
+    held.append(line);
+  }
 }
 export function closeInspection() {
   overlay.hidden = true;

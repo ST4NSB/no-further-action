@@ -1,7 +1,6 @@
 import * as T from "three";
 import { scene, solids, texture } from "./geometry.js";
 import { camera } from "./render.js";
-import { powered, connect } from "./circuits.js";
 import { MICHAEL_DESK } from "./workstations.js";
 import { handwriting } from "./ink.js";
 
@@ -73,7 +72,7 @@ material.onBeforeCompile = (s) => {
       `
  #include <map_fragment>
  vec3 v = viewPoint;
- diffuseColor.a*=smoothstep(.652,.931,-normalize(v).z)*(1.-smoothstep(1.7,3.8,length(v)));
+ diffuseColor.a*=smoothstep(.55,.78,-normalize(v).z)*(1.-smoothstep(1.7,3.8,length(v)));
  `,
     );
 };
@@ -81,7 +80,6 @@ const note = new T.Mesh(new T.PlaneGeometry(0.82, 0.164), material);
 note.position.set(16.709, 1.34, 4.65);
 note.rotation.y = -Math.PI / 2;
 scene.add(note);
-connect("bathroom", () => (note.visible = false));
 const direction = new T.Vector3(),
   delta = new T.Vector3();
 export function uvPickupAt(ray) {
@@ -111,7 +109,7 @@ export function updateUV(suspended = false) {
   camera.getWorldDirection(direction);
   light.position.copy(p);
   light.target.position.copy(p).add(direction);
-  if (powered("bathroom") || p.x >= note.position.x || p.x < 15.46 || p.z < 1.3)
+  if (p.x >= note.position.x || p.x < 15.46 || p.z < 1.3)
     return;
   // Sample the width so an open doorway can expose just one end of the line.
   for (let i = -3; i <= 3; i++) {

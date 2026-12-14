@@ -1,0 +1,44 @@
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+const browser = await chromium.launch({channel:'chrome', headless:true});
+const page = await browser.newPage({viewport:{width:1100,height:650}});
+page.setDefaultTimeout(25000);
+try {
+ console.log('Loading');
+ await page.goto('http://127.0.0.1:5188/',{waitUntil:'domcontentloaded',timeout:30000});
+ await page.waitForFunction(()=>window.office, null, {timeout:90000});
+ console.log('Starting');
+ await page.click('main button');
+ await page.waitForFunction(()=>office.state==='walk' && document.pointerLockElement,null,{timeout:30000});
+ await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>office.state==='menu');
+ await page.click('main button');
+ await page.waitForFunction(()=>office.state==='walk');
+ await page.waitForTimeout(1000);
+ assert.equal(await page.evaluate(()=>office.state),'walk');
+ console.log('Single resume passed');
+ await page.evaluate(()=>{office.camera.position.set(16.2,1.58,-4.29);office.camera.lookAt(16.07,1.13,-5.2)});
+ if (!await page.evaluate(()=>!!document.pointerLockElement)) {await page.mouse.click(550,325);await page.waitForFunction(()=>document.pointerLockElement);}
+ await page.evaluate(()=>{office.camera.position.set(16.2,1.58,-4.29);office.camera.lookAt(16.07,1.13,-5.2)});
+ assert.equal(await page.evaluate(()=>office.documentTarget()),'Retrieve archive folder');
+ await page.evaluate(()=>document.querySelector('canvas').click());
+ await page.waitForFunction(()=>office.state==='inspect');
+ await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>office.state==='walk');
+ await page.waitForTimeout(1000);
+ assert.equal(await page.evaluate(()=>office.state),'walk');
+ assert.equal(await page.locator('main').isHidden(),true);
+ console.log('Archive Escape passed');
+ await page.mouse.click(550,325);
+ await page.waitForFunction(()=>document.pointerLockElement);
+ await page.evaluate(()=>{office.camera.position.set(-7.25,1.58,-3.85);office.camera.lookAt(-7.39,1,-5.36)});
+ assert.equal(await page.evaluate(()=>office.documentTarget()),'Search the loose soil');
+ await page.evaluate(()=>document.querySelector('canvas').click());
+ await page.keyboard.press('l');
+ await page.waitForFunction(()=>office.state==='inspect');
+ await page.keyboard.press('Escape');
+ await page.waitForFunction(()=>office.state==='walk');
+ await page.waitForTimeout(1000);
+ assert.equal(await page.evaluate(()=>office.state),'walk');
+ console.log('Medical note Escape passed');
+} finally {await browser.close()}

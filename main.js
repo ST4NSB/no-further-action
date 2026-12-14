@@ -45,7 +45,8 @@ const ray = new T.Raycaster(),
 let state = "menu",
   last = performance.now(),
   dirty = true,
-  transition;
+  transition,
+  hadPointerLock = false;
 function aim(mouse = center) {
   camera.updateMatrixWorld();
   ray.setFromCamera(mouse, camera);
@@ -72,12 +73,14 @@ function examine(action) {
   velocity.set(0,0,0);
   state = "inspect";
   hint.hidden = dot.hidden = true;
-  document.exitPointerLock();
+  showHeld(false);
+  releasePointer();
 }
-$("#close-doc").onclick = () => {
+function closeDocument(lockPointer) {
   closeInspection();
-  walk();
-};
+  walk(lockPointer);
+}
+$("#close-doc").onclick = () => closeDocument(true);
 $("#new-game").onclick = () => location.reload();
 function facingUV() {
   camera.updateMatrixWorld();
@@ -89,14 +92,21 @@ function flip(name = "office") {
   toggleLights(name);
   dirty = true;
 }
-function walk() {
+function releasePointer() {
+  hadPointerLock = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+function requestPointer() {
+  view.requestPointerLock()?.catch(() => {});
+}
+function walk(lockPointer = true) {
   audio();
   state = "walk";
   dirty = true;
   showHeld(true);
   menu.hidden = true;
   dot.hidden = false;
-  view.requestPointerLock()?.catch(pause);
+  if (lockPointer) requestPointer();
 }
 function pause() {
   velocity.set(0, 0, 0);
@@ -110,10 +120,9 @@ function pause() {
 }
 start.onclick = walk;
 document.onpointerlockchange = () => {
-  if (!document.pointerLockElement && state === "walk") pause();
-};
-document.onpointerlockerror = () => {
-  if (state === "walk") pause();
+  const locked = document.pointerLockElement === view;
+  if (!locked && hadPointerLock && state === "walk") pause();
+  hadPointerLock = locked;
 };
 window.onblur = () => keys.clear();
 window.onresize = () => {
@@ -136,21 +145,21 @@ function enter() {
   showHeld(false);
   updateUV(true);
   hint.hidden = dot.hidden = true;
-  document.exitPointerLock();
+  releasePointer();
   transition = {
     pos: camera.position.clone(),
     q: camera.quaternion.clone(),
     t: 0,
   };
 }
-function exitPC() {
+function exitPC(lockPointer = true) {
   if (state !== "pc") return;
   state = "out";
   leave.hidden = true;
   view.style.cursor = "";
-  view.requestPointerLock()?.catch(() => {});
+  if (lockPointer) requestPointer();
 }
-leave.onclick = exitPC;
+leave.onclick = () => exitPC(true);
 function animate(dt) {
   const a = transition;
   a.t = T.MathUtils.clamp(a.t + (state === "in" ? 1 : -1) * dt * 1.35, 0, 1);
@@ -163,11 +172,9 @@ function animate(dt) {
     leave.hidden = false;
   }
   if (a.t === 0) {
-    if (document.pointerLockElement) {
-      state = "walk";
-      showHeld(true);
-      dot.hidden = false;
-    } else pause();
+    state = "walk";
+    showHeld(true);
+    dot.hidden = false;
   }
 }
 function mouse(e) {
@@ -190,10 +197,14 @@ view.onmousemove = (e) => {
   }
 };
 view.onclick = (e) => {
+  if (state === "walk" && !document.pointerLockElement) {
+    requestPointer();
+    return;
+  }
   const wall = state === "walk" && facingSwitch();
   const target = state === "walk" && documentTarget();
   if (wall) flip(wall);
-  else if (state === "walk" && facingUV()) { collectUV(); clickSound(); dirty = true; }
+  else if (state === "walk" && facingUV()) { collectUV(); showHeld(true); clickSound(); dirty = true; }
   else if (target) examine(target);
   else if (state === "walk" && canUse()) enter();
   else if (state === "pc") {
@@ -207,18 +218,19 @@ view.onclick = (e) => {
 };
 window.onkeydown = (e) => {
   if (state === "inspect") {
-    if (e.key === "Escape") { e.preventDefault(); $("#close-doc").click(); }
+    if (e.key === "Escape") { e.preventDefault(); closeDocument(false); }
     else inspectionKey(e);
     return;
   }
   if (state === "pc") {
-    if (e.key === "Escape") exitPC();
+    if (e.key === "Escape") { e.preventDefault(); exitPC(false); }
     else {
       if (!e.repeat) clickSound();
       computer.key(e);
       dirty = true;
     }
   } else if (state === "walk") {
+    if (e.key === "Escape") { e.preventDefault(); pause(); releasePointer(); return; }
     if (e.code === "KeyL" && !e.repeat) return examine(e.code);
     if (e.code === "KeyF" && !e.repeat) { if (toggleUV()) dirty = true; }
     keys.add(e.code);

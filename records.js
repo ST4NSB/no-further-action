@@ -17,10 +17,18 @@ let selected = ASSIGNED_REFERENCES[0],
   search = "",
   searchFocus = false,
   choosingReason = false;
+let matches = [];
+function referenceParts(value) {
+  const match = value.toUpperCase().replace(/[\s-]/g, "").match(/^([A-Z]*)(\d+)$/);
+  return match ? { prefix: match[1], number: match[2].replace(/^0+(?=\d)/, "") } : null;
+}
 function searchRecord() {
-  selected = summaries[search.toUpperCase()]
-    ? search.toUpperCase()
-    : "not-found";
+  const query = referenceParts(search);
+  matches = query ? Object.keys(summaries).filter((ref) => {
+    const candidate = referenceParts(ref);
+    return candidate.number === query.number && (!query.prefix || candidate.prefix === query.prefix);
+  }) : [];
+  selected = matches.length === 1 ? matches[0] : matches.length ? "search-results" : "not-found";
   searchFocus = false;
   choosingReason = false;
 }
@@ -201,6 +209,15 @@ export function recordsUI(ui) {
     );
     return;
   }
+  if (selected === "search-results") {
+    label("Matching records", 260, 213, 16, blue, "bold");
+    matches.forEach((ref, i) => {
+      const y = 230 + i * 48;
+      label(ref + "  —  " + titles[ref], 260, y + 20, 15, blue);
+      hit(250, y, 525, 44, () => { selected = ref; });
+    });
+    return;
+  }
   const assigned = ASSIGNED_REFERENCES.includes(selected);
   const review = shift.getReview(selected);
   endLabel(
@@ -274,7 +291,7 @@ export function recordsKey(e) {
   else if (e.key === "Enter") searchRecord();
   else if (
     e.key.length === 1 &&
-    /^[a-z0-9-]$/i.test(e.key) &&
+    /^[a-z0-9\s-]$/i.test(e.key) &&
     search.length < 20
   )
     search += e.key.toUpperCase();

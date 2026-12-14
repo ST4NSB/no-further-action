@@ -18,7 +18,7 @@ copyFileSync("irradiance.bin", out + "/irradiance.bin");
 cpSync("steps", out + "/steps", { recursive: true });
 copyFileSync("node_modules/three/LICENSE", out + "/three-LICENSE.txt");
 const options = {
-  entryPoints: ["main.js"],
+  entryPoints: ["startup.js"],
   outfile: out + "/main.js",
   format: "esm",
   bundle: true,

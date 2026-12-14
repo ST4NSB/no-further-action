@@ -1,3 +1,4 @@
+import { renderer, compatible } from "./pipeline.js";
 import { graphics, quality } from "./graphics.js";
 import { scaleScans } from "./materials.js";
 import { rainCount } from "./weather.js";
@@ -23,10 +24,7 @@ export const camera = new T.PerspectiveCamera(64, 1, 0.045, 235);
 camera.layers.enable(1);
 camera.layers.enable(2);
 camera.rotation.order = "YXZ";
-const renderer = new T.WebGLRenderer({ powerPreference: "high-performance" });
 const gl = renderer.getContext();
-if (!renderer.extensions.has("EXT_color_buffer_float") && !renderer.extensions.has("EXT_color_buffer_half_float"))
-  throw Error("Floating-point render targets unavailable");
 renderer.debug.onShaderError = (context, program) => {
   throw Error(context.getProgramInfoLog(program) || "Shader compilation failed");
 };
@@ -206,7 +204,7 @@ export function lighting() {
   });
 }
 // Reuse a single cube and refresh it only when a source changes.
-export function reflections() {
+function installProbe() {
   const cube = new T.WebGLCubeRenderTarget(384, {
     type: T.HalfFloatType,
     generateMipmaps: true,
@@ -231,6 +229,11 @@ export function reflections() {
     probeDirty = false;
   };
   probeDirty = true;
+}
+export function reflections() {
+  // Three generates a half-float PMREM for cube environments.
+  if (!compatible) installProbe();
+  else refreshProbe = () => { probeDirty = false; };
   // Retain full detail for the player, shadow depth and washroom mirror.
   // Omit batches consisting entirely of tiny parts from faint glass reflections.
   for (const item of scene.children) {
@@ -240,6 +243,10 @@ export function reflections() {
   scene.environmentIntensity = 0.56;
   for (const pane of scene.children.filter(item => item.isReflector)) {
     const target = pane.getRenderTarget();
+    if (compatible) {
+      target.texture.type = T.UnsignedByteType;
+      target.samples = 0;
+    }
     panes.push({pane, target, width: target.width, height: target.height,
       bounds: new T.Box3().setFromObject(pane)});
   }
@@ -273,7 +280,7 @@ function installBatchCulling() {
 const target = new T.WebGLRenderTarget(1, 1, {
   generateMipmaps: true,
   minFilter: T.LinearMipMapLinearFilter,
-  type: T.HalfFloatType,
+  type: compatible ? T.UnsignedByteType : T.HalfFloatType,
   depthTexture: new T.DepthTexture(1, 1),
 });
 const post = new T.Scene(),
@@ -553,7 +560,7 @@ function draw(reading) {
       (!pane.userData.restroom || (camera.position.x > 14.1 && camera.position.z > -0.95));
   renderer.setRenderTarget(target);
   renderer.render(scene, camera);
-  if (import.meta.env.DEV && checkPixels) {
+  if (import.meta.env.DEV && checkPixels && !compatible) {
     const data = new Uint16Array(size.x * size.y * 4);
     renderer.readRenderTargetPixels(target, 0, 0, size.x, size.y, data);
     let bad = 0;

@@ -66,13 +66,25 @@ try {
       }
     };
   });
-  await p.goto(process.env.GAME_URL || "http://127.0.0.1:5173/");
+  if (process.env.CONSTRAINED_GPU) await p.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype;
+    const { getExtension, getParameter } = gl;
+    gl.getExtension = function (name) {
+      return /color_buffer.*float/i.test(name) ? null : getExtension.call(this, name);
+    };
+    gl.getParameter = function (name) {
+      return name === this.MAX_3D_TEXTURE_SIZE ? 256 : getParameter.call(this, name);
+    };
+  });
+  await p.goto(process.env.GAME_URL || "http://127.0.0.1:" + (process.env.PORT || 5173) + "/");
   await p.waitForSelector("#rotate", { timeout: 120000 });
   await p.waitForSelector("#start-game:enabled", { timeout: 120000 });
   await p.setViewportSize(wide);
   await tap("settings-toggle");
   await p.selectOption("#graphics-preset", "Very Low");
   await tap("settings-back");
+  await tap("start-game");
+  await p.waitForSelector("#start-game:enabled", { timeout: 120000 });
   await tap("start-game");
   await wait("pad");
   if (!safari) assert.equal(await p.evaluate(() => ctx.state), "running");

@@ -3,15 +3,16 @@ import { presets } from "../graphics.js";
 import assert from "node:assert/strict";
 p.setDefaultTimeout(90000);
 try {
-  await p.goto("http://127.0.0.1:5173/");
-  await p.waitForFunction(() => window.office);
-  await p.evaluate(() => office.collectUV());
   for (const name of [...Object.keys(presets), "Custom"]) {
+    await p.goto("http://127.0.0.1:5173/");
     await p.click("#settings-toggle");
     if (name === "Custom") await p.selectOption("#graphics-fps", "30");
     else await p.selectOption("#graphics-preset", name);
     assert.equal(await p.inputValue("#graphics-preset"), name);
     await p.click("#settings-back");
+    await p.click("#start-game");
+    await p.waitForFunction(() => window.office);
+    await p.evaluate(() => office.collectUV());
     await p.click("#start-game");
     await p.waitForFunction(() => document.pointerLockElement);
     for (const on of [true, false]) {

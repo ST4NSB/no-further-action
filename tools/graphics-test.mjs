@@ -31,13 +31,15 @@ try {
       await route.fulfill({
         response,
         body: (await response.text()).replace(
-          "var renderer = new WebGLRenderer",
-          "var renderer = window.gpu = new WebGLRenderer",
+          "renderer = new WebGLRenderer",
+          "renderer = window.gpu = new WebGLRenderer",
         ),
       });
     });
   }
   await p.goto(base);
+  await ready();
+  await p.click("#start-game");
   await ready();
   assert.equal(await p.title(), "No Further Action - Demo Game");
   await open();
@@ -50,6 +52,8 @@ try {
   const counts = [];
   for (let i = 0; i < 3; i++) {
     for (const [name, settings] of Object.entries(presets)) {
+      // Renderer changes require a fresh session (covered by mobile-test).
+      if (settings.renderer !== "HDR") continue;
       await p.selectOption(pick, name);
       await p.evaluate(
         () =>
@@ -80,6 +84,8 @@ try {
   await p.selectOption("#graphics-fps", "30");
   assert.equal(await p.inputValue(pick), "Custom");
   await p.reload();
+  await ready();
+  await p.click("#start-game");
   await ready();
   await open();
   assert.equal(await p.inputValue(pick), "Custom");

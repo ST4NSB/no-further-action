@@ -1,8 +1,8 @@
 import * as T from "three";
-// Density field in 5 cm cells, with room for filtering outside the walls.
-const w = 576,
-  h = 80,
-  d = 256;
+import { densityDivisor } from "./pipeline.js";
+// Keep the shader's 28.8 x 4 x 12.8 metre bounds at every resolution.
+const cells = 20 / densityDivisor;
+const w = 576 / densityDivisor, h = 80 / densityDivisor, d = 256 / densityDivisor;
 const density = new Uint8Array(w * h * d);
 export function occupy(geometry) {
   geometry.computeBoundingBox();
@@ -14,16 +14,16 @@ export function occupy(geometry) {
     max.x - min.x < 0.02
   )
     return;
-  const x0 = Math.round((min.x + 8.4) * 20),
-    x1 = Math.round((max.x + 8.4) * 20);
+  const x0 = Math.round((min.x + 8.4) * cells),
+    x1 = Math.round((max.x + 8.4) * cells);
   for (
-    let z = Math.round((min.z + 6.4) * 20);
-    z < Math.round((max.z + 6.4) * 20);
+    let z = Math.round((min.z + 6.4) * cells);
+    z < Math.round((max.z + 6.4) * cells);
     z++
   ) {
     for (
-      let y = Math.round((min.y + 0.5) * 20);
-      y < Math.round((max.y + 0.5) * 20);
+      let y = Math.round((min.y + 0.5) * cells);
+      y < Math.round((max.y + 0.5) * cells);
       y++
     ) {
       const offset = (z * h + y) * w;
@@ -56,9 +56,11 @@ function blur(a, amount) {
 }
 export function bake() {
   const data = new Uint8Array(density.length * 2);
-  blur(density, 0.46);
+  // Preserve exponential decay per metre as cell spacing changes.
+  const kernel = a => densityDivisor === 1 ? a : 1 - (1 - a) ** densityDivisor;
+  blur(density, kernel(0.46));
   for (let i = 0; i < density.length; i++) data[2 * i] = density[i];
-  blur(density, 0.227);
+  blur(density, kernel(0.227));
   for (let i = 0; i < density.length; i++) data[2 * i + 1] = density[i];
   const field = new T.Data3DTexture(data, w, h, d);
   field.format = T.RGFormat;

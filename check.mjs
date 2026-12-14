@@ -2,6 +2,7 @@ import { page, browser } from "./head.mjs";
 page.setDefaultTimeout(18000);
 try {
   await page.goto(`http://127.0.0.1:${process.env.PORT || 5173}/`);
+  await page.click("#start-game");
   await page.waitForFunction(() => window.office, null, { timeout: 120000 });
   async function shot(name, coords) {
     await page.evaluate(

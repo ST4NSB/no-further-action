@@ -1,5 +1,6 @@
 const levels = ["Full", "Medium", "Low", "Minimal"];
 const options = {
+  renderer: ["Renderer", ["HDR", "Compatible"]],
   scale: ["3D resolution", [100, 90, 80, 70, 60, 50, 40]],
   shadows: ["Shadows", levels],
   reflection: ["Reflections", levels],
@@ -12,6 +13,7 @@ const options = {
 };
 function preset(scale, level, textures, aa) {
   return {
+    renderer: level === 3 ? "Compatible" : "HDR",
     scale,
     shadows: levels[level],
     reflection: levels[level],
@@ -33,6 +35,9 @@ const key = "office.graphics.v1";
 export const graphics = { ...presets.Default };
 try {
   const saved = JSON.parse(localStorage.getItem(key));
+  if (saved && !saved.renderer)
+    saved.renderer = Object.keys(options).every(k => k === "renderer" || saved[k] === presets["Very Low"][k])
+      ? "Compatible" : "HDR";
   if (
     saved &&
     Object.entries(options).every(([k, [, values]]) =>
@@ -81,12 +86,13 @@ export function graphicsMenu(apply) {
     for (const k in controls) controls[k].value = graphics[k];
   }
   function update(patch) {
+    const previous = { ...graphics };
     Object.assign(graphics, patch);
+    if (apply() === false) Object.assign(graphics, previous);
     sync();
     try {
       localStorage.setItem(key, JSON.stringify(graphics));
     } catch {}
-    apply();
   }
   const picker = select(
     "preset",

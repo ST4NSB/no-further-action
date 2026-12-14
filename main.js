@@ -3,8 +3,7 @@ import { touch, installTouch, suspended } from "./mobile.js";
 import { updateWeather } from "./weather.js";
 import { inspect, closeInspection, inspectionKey, facingDocument, showHeld } from "./inspection.js";
 import { uvPickupAt, collectUV, toggleUV, updateUV, uvState } from "./uv.js";
-import { graphicsMenu, graphics } from "./graphics.js";
-import { settings, setSetting } from "./settings.js";
+import { graphics } from "./graphics.js";
 import { updateVolume, reviewSound, torchSound } from "./sound.js";
 import { layers } from "./panelLight.js";
 import { transport, lightAt } from "./transport.js";
@@ -35,27 +34,17 @@ const menu = $("main"),
   hint = $("#hint"),
   leave = $("#leave");
 const settingsPanel = $("#settings");
-const menuActions = $("#menu-actions");
-function showSettings(show) { settingsPanel.hidden = !show; menuActions.hidden = show; }
-$("#settings-toggle").onclick = () => showSettings(true);
-$("#settings-back").onclick = () => showSettings(false);
-for (const name of ["volume", "sensitivity"]) {
-  const input = $("#" + name);
-  input.value = settings[name];
-  const update = () => { $("#" + name + "-value").textContent = Math.round(settings[name] * 100) + "%"; };
-  update();
-  input.oninput = () => { setSetting(name, input.value); update(); if (name === "volume") updateVolume(); };
-}
+export { updateVolume };
 build(screen);
 lighting();
 reflections();
 applyGraphics();
-graphicsMenu(() => {
+export function changeGraphics() {
   try { applyGraphics(); }
   catch { $("#failure").hidden = false; return; }
   dirty = true;
   nextFrame = 0;
-});
+}
 camera.position.set(0.02, 1.58, 4.88);
 camera.rotation.set(-0.141, 0.98, 0);
 const ray = new T.Raycaster(),
@@ -180,7 +169,7 @@ function pause() {
   hint.hidden = dot.hidden = true;
   objective.hidden = true;
   menu.hidden = false;
-  showSettings(false);
+  $("#settings-back").click();
   start.innerHTML = "Resume <b>→</b>";
 }
 start.onclick = () => {
@@ -308,7 +297,7 @@ function interact(e) {
 };
 window.onkeydown = (e) => {
   if (suspended || e.target.closest?.("#typing")) return;
-  if (state === "menu" && !settingsPanel.hidden && e.key === "Escape") { e.preventDefault(); showSettings(false); return; }
+  if (state === "menu" && !settingsPanel.hidden && e.key === "Escape") { e.preventDefault(); $("#settings-back").click(); return; }
   if (state === "inspect") {
     if (e.key === "Escape") { e.preventDefault(); closeDocument(false); }
     else inspectionKey(e);
@@ -345,6 +334,7 @@ const syncTouch = touch && installTouch({
 });
 let weatherFrame = 0, nextFrame = 0;
 function tick(t) {
+  if (!$("#failure").hidden) return;
   if (suspended || (touch && document.hidden)) {
     last = t;
     requestAnimationFrame(tick);

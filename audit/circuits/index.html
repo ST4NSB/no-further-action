@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Room switch comparison</title>
+  <style>
+    body {
+      background: #15191c;
+      color: #e5e9ec;
+      font: 16px/1.5 system-ui;
+      margin: 3vw;
+    }
+    a {
+      color: #ebcfa3;
+    }
+    h1 {
+      font-size: 1.55rem;
+      font-weight: 550;
+    }
+    h2 {
+      font-size: 1.1rem;
+      font-weight: 550;
+      margin: 1.5rem 0 0.4rem;
+    }
+    section {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    img {
+      width: 100%;
+      display: block;
+    }
+    figure {
+      margin: 0;
+    }
+    figcaption {
+      color: #bec6ca;
+      padding: 0.3rem 0;
+    }
+    @media (max-width: 900px) {
+      section {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+  <a href="../index.html">Back to rendering review</a>
+  <h1>Room switches</h1>
+  <p>
+    Each row uses one camera. The CRT stays off and exterior light remains on.
+    Open any frame at full size.
+  </p>
+  <script type="module">
+    for (const name of [
+      "Office",
+      "Conference",
+      "Kitchen",
+      "Storage",
+      "Bathroom",
+    ]) {
+      const title = document.createElement("h2");
+      title.textContent = name;
+      const row = document.createElement("section");
+      document.body.append(title, row);
+      for (const [suffix, caption] of Object.entries({
+        dark: "All off",
+        local: "Only this room on",
+        neighbor: "Only this room off",
+        all: "All on",
+      })) {
+        const file = name.toLowerCase() + "-" + suffix + ".jpg";
+        const figure = document.createElement("figure");
+        figure.innerHTML = `<a href="${file}"><img alt="${name}, ${caption}" src="${file}"></a><figcaption>${caption}</figcaption>`;
+        row.append(figure);
+      }
+    }
+  </script>
+</html>

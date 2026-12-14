@@ -1,0 +1,6 @@
+﻿Footsteps on different surfaces — congusbongus
+https://opengameart.org/content/footsteps-on-different-surfaces
+Boots samples derived from footstep-concrete.wav by swuing
+https://freesound.org/people/swuing/sounds/38873/
+Creative Commons Attribution 3.0 https://creativecommons.org/licenses/by/3.0/
+The recordings are filtered, mixed and pitch shifted in real time for carpet.

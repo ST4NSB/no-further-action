@@ -1,0 +1,107 @@
+--- a/render.js
++++ b/render.js
+@@ -306,12 +306,13 @@
+  vec2 dir=vec2(cos(a),sin(a))/size;
+  vec3 q=pos(v+dir*(1.+t*t*min(110.,size.y*.36/-p.z)))-p;
+  float d=length(q);
+- occ+=max(0.,dot(n,q)/max(.0001,d)-.12)*max(0.,1.-d*2.7);
++ // Reduce self-shadowing on shallow slopes and reject distant silhouettes.
++ occ+=max(0.,dot(n,q)/max(.0001,d)-.15)*(1.-smoothstep(.025,.31,d));
+  halo+=max(vec3(0.),min(vec3(5.),textureLod(src,v+dir*t*t*68.,2.).rgb)-.68);
+  // Gather diffuse colour from visible neighbouring surfaces.
+  float facing=max(0.,dot(n,q)/max(.001,d));
+  vec3 adjacent=textureLod(src,v+dir*(1.+t*t*min(110.,size.y*.36/-p.z)),2.).rgb;
+- bounce+=min(vec3(.45),adjacent)*facing*max(0.,1.-d*1.35);
++ bounce+=min(vec3(.32),adjacent)*facing*(1.-smoothstep(.03,.46,d));
+  a+=2.4;
+  }
+  // Frost distant detail only beyond the exterior window wall.
+@@ -320,27 +321,27 @@
+  c=windowView(worldPos,v,c);
+  }
+  vec3 scatter=textureLod(src,v,5.).rgb;
+- c=c*exp(-occ*.29)+halo*.012+max(vec3(0.),scatter-.34)*.096;
++ c=c*exp(-occ*.235)+halo*.008+max(vec3(0.),scatter-.39)*.07;
+  c+=textureLod(src,v,6.).rgb*.014;
+  if(reading<.5){
+- c+=mist+sqrt(max(c,vec3(0.)))*bounce*.027;
++ c+=mist+sqrt(max(c,vec3(0.)))*bounce*.031;
+  vec3 veil=vec3(0.);
+  for(int j=2;j<=7;j++){
+  float level=float(j);
+  vec2 dx=vec2(exp2(level)*.46,0.)/size;
+  vec2 dy=vec2(0.,exp2(level)*.46)/size;
+  vec3 blur=.25*(textureLod(src,v+dx,level).rgb+textureLod(src,v-dx,level).rgb+textureLod(src,v+dy,level).rgb+textureLod(src,v-dy,level).rgb);
+- veil+=max(blur-.115,vec3(0.))*.014;
++ veil+=max(blur-.14,vec3(0.))*.01;
+  }
+  c+=veil*vec3(1.05,1.,.88);
+  }
+  
+  c+=reading>.5?vec3(0.):.020*sqrt(max(c,vec3(0.)))*lamps;
+- c*=1.44-.78*dot(v-.5,v-.5);
+- c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
+- c=pow(max(c,vec3(0.)),vec3(.455));
++ c*=1.47-.43*dot(v-.5,v-.5);
++ c=(c*(2.46*c+.03))/(c*(2.43*c+.59)+.14);
++ c=pow(max(c,vec3(0.)),vec3(.46));
+ 
+- gl_FragColor=vec4(c*.986+vec3(.009,.012,.017)+(grain-.5)*.021,sampleWeight);
++ gl_FragColor=vec4(c*.986+vec3(.009,.012,.017)+(grain-.5)*.013,sampleWeight);
+  }`,
+ });
+ post.add(new T.Mesh(new T.PlaneGeometry(2, 2), fx));
+@@ -367,12 +368,12 @@
+  float radius=dot(axis,axis);
+  vec2 uv=.5+axis*(.968+.064*radius);
+  vec3 image=ApplyFXAA(tDiffuse,resolution.xy,uv).rgb;
+- vec2 fringe=radius*axis*resolution*3.;
++ vec2 fringe=radius*axis*resolution*1.35;
+  image.r=mix(image.r,texture2D(tDiffuse,uv+fringe).r,.55);
+  image.b=mix(image.b,texture2D(tDiffuse,uv-fringe).b,.55);
+  vec3 avg=.25*(texture2D(tDiffuse,uv+vec2(resolution.x,0.)).rgb+texture2D(tDiffuse,uv-vec2(resolution.x,0.)).rgb+texture2D(tDiffuse,uv+vec2(0.,resolution.y)).rgb+texture2D(tDiffuse,uv-vec2(0.,resolution.y)).rgb);
+  image+=.22*clamp(image-avg,vec3(-.12),vec3(.12));
+- gl_FragColor=vec4(image*(1.-radius*radius*.67),1.);
++ gl_FragColor=vec4(image*(1.-radius*radius*.32),1.);
+  `,
+     ),
+ });
+--- a/transport.js
++++ b/transport.js
+@@ -39,10 +39,10 @@
+  vec3 bias=geometric/vec3(28.8,4.,12.8);
+  float contact=texture(density,coord+bias*.112).r;
+  float broad=texture(density,coord+bias*.235).g;
+- float visibility=exp(-1.94*contact-1.64*broad);
++ float visibility=exp(-1.85*contact-1.42*broad);
+  vec3 indirect=irradianceAt(wp+geometric*.119,N);
+  reflectedLight.indirectDiffuse*=visibility;
+- reflectedLight.indirectDiffuse+=material.diffuseColor*indirect*mix(.58,1.,visibility)*1.57;
++ reflectedLight.indirectDiffuse+=material.diffuseColor*indirect*mix(.54,1.,visibility)*1.64;
+  // Diffuse spill on the acoustic tile bordering each fluorescent housing.
+  if(wp.y>2.65){
+  vec2 bay=floor(wp.xz/vec2(4.,3.));
+@@ -68,10 +68,10 @@
+  vec3 fresnel=mix(material.specularColor,vec3(1.),pow(clamp(1.-dot(N,viewRay),0.,1.),5.));
+  vec3 tint=bay.x>0.?vec3(1.,.845,.62):vec3(.78,1.,.89);
+  float open=texture(density,coord+.48*R/vec3(28.8,4.,12.8)).r;
+- reflectedLight.indirectSpecular+=tint*fresnel*lobe*1.17*exp(-open*6.)*smoothstep(.1,.35,R.y);
++ reflectedLight.indirectSpecular+=tint*fresnel*lobe*1.08*exp(-open*7.)*smoothstep(.1,.35,R.y);
+  }
+  }
+- reflectedLight.indirectSpecular*=visibility;
++ reflectedLight.indirectSpecular*=visibility*mix(.58,1.,ceiling);
+  reflectedLight.directDiffuse*=mix(.69,1.,visibility);
+  reflectedLight.directSpecular*=mix(.42,1.,visibility);
+ `;
+--- a/penumbra.js
++++ b/penumbra.js
+@@ -27,7 +27,7 @@
+  float gap=separation/blockers;
+  float spread=clamp(gap*(ortho?95.:projection.w*44.),0.,1.);
+  if(blockers>4.5 && spread>.8)return 1.-intensity;
+- float r=mix(1.,ortho?2.45:3.85,spread)*radius;
++ float r=mix(.9,ortho?2.65:4.15,smoothstep(0.,1.,spread))*radius;
+  float sum=0.;
+  vec2 dir=vec2(1.,0.);
+  for(int i=0;i<shadowSamples;i++){

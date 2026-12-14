@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <title>Office</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #141719;
+        color: #fff9eb;
+        font: 14px Arial;
+        overflow: hidden;
+        user-select: none;
+      }
+      canvas {
+        display: block;
+      }
+      main {
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(90deg, #090e11ab, transparent 72%),
+          linear-gradient(0deg, #070e1577, transparent 50%);
+        padding: 0 7vw 9vh;
+        display: flex;
+        flex-direction: column;
+        justify-content: end;
+        align-items: start;
+      }
+      small,
+      button,
+      footer,
+      #leave {
+        font: 600 11px Arial;
+        letter-spacing: 2.5px;
+        text-transform: uppercase;
+      }
+      small {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      small:before {
+        content: "";
+        width: 36px;
+        height: 2px;
+        background: #bedba4;
+      }
+      h1 {
+        font: normal clamp(70px, 9vw, 180px) / 1 Georgia;
+        letter-spacing: -0.048em;
+        margin: 2vh 0 5vh;
+      }
+      i {
+        font-weight: normal;
+        color: #d3e4cf;
+      }
+      button {
+        background: #e3eedb;
+        color: #202225;
+        border: none;
+        padding: 17px 22px;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #bedba4;
+      }
+      b {
+        margin-left: 26px;
+        font-size: 16px;
+      }
+      footer {
+        margin-top: 5vh;
+        font-size: 10px;
+        letter-spacing: 1.6px;
+        color: #fffc;
+      }
+      #dot,
+      #hint,
+      #leave {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        pointer-events: none;
+      }
+      #dot {
+        top: 50%;
+        width: 4px;
+        height: 4px;
+        border-radius: 100%;
+        background: white;
+        box-shadow: 0 0 4px black;
+      }
+      #hint,
+      #leave {
+        bottom: 4%;
+        padding: 10px 16px;
+        background: #101318cc;
+        border-radius: 3px;
+      }
+      #leave {
+        left: auto;
+        right: 2%;
+        transform: none;
+        pointer-events: auto;
+        color: white;
+        font-size: 10px;
+      }
+      #settings { margin-top: 16px; background: #101318e8; padding: 18px; }
+      #settings label { display: block; margin: 10px 0; }
+      #settings input { vertical-align: middle; }
+      #inspection:not([hidden]) {
+        position:fixed;inset:0;display:grid;grid-template-columns:52% 48%;
+        align-items:center;background:#080b102b;backdrop-filter:blur(4px);
+      }
+      #drawer, #inspection article {
+        background:#000;color:white;box-shadow:0 15px 70px #0006;
+        padding:clamp(20px,3vw,54px);
+      }
+      #drawer {grid-column:1/-1;justify-self:center;width:min(520px,90vw)}
+      #drawer h2 {font:normal 36px Georgia;margin:20px 0}
+      #drawer p,#lookup-result {color:#d2cebe;font-size:16px;line-height:1.55}
+      #lookup {display:flex;gap:12px;flex-wrap:wrap}
+      #digits {width:8em;background:#f1eddf;border:1px solid #d2cebe;color:#272620;font:24px monospace;letter-spacing:.35em;padding:12px 14px}
+      #digits:focus {outline:2px solid #bedba4;outline-offset:3px}
+      #lookup-result {display:block;min-height:26px;margin-top:12px}
+      #inspection article:not([hidden]) {display:flex;flex-direction:column;max-height:80vh;width:min(94%,690px)}
+      #inspection header {font:normal clamp(21px,2.1vw,36px) Georgia; padding-bottom:18px;border-bottom:1px solid #444}
+      #copy {overflow:auto;white-space:pre-wrap;user-select:text;line-height:1.58;font-size:clamp(17px,1.28vw,23px);margin:20px 0;padding-right:15px;scrollbar-color:#999 #222}
+      #inspection nav:not([hidden]) {display:flex;gap:8px;flex-wrap:wrap}
+      #inspection nav button,#close-doc,#held {font:14px Arial;letter-spacing:.3px;text-transform:none;padding:12px 16px}
+      #inspection button:disabled {background:#272727;color:#909090;cursor:default}
+      #close-doc,#held {position:fixed;right:3%;bottom:3%;background:#090c0ee8;color:white}
+      #close-doc:hover {background:#303637}
+      #found {
+        position:fixed;z-index:5;top:clamp(10px,1.8vh,22px);right:2%;
+        padding:12px 20px 12px 15px;pointer-events:none;
+        color:#fffdf6;background:linear-gradient(110deg,#252923,#101416 85%);
+        border:1px solid #e8cf9466;border-left:4px solid #f1ce7b;
+        box-shadow:0 6px 22px #0008;border-radius:4px;
+      }
+      #found:not([hidden]) {display:flex;align-items:center;gap:14px}
+      #found svg {color:#f1ce7b}
+      #found strong {display:block;font:600 17px/21px Arial}
+      #found span {display:block;margin-top:4px;color:#f6dfa8;font:14px/17px Arial}
+      @media (max-height:760px) {
+        #found {padding:7px 14px;top:7px}
+        #found svg {width:27px}
+      }
+      @media (prefers-reduced-motion:no-preference) {
+        #found:not([hidden]) {animation:discovery-in .24s ease-out}
+        @keyframes discovery-in {from {opacity:0;transform:translateX(12px)}}
+      }
+      #held {pointer-events:none}
+      #stock {position:relative;width:min(40vw,54vh);aspect-ratio:1200/1697;margin:auto;transform:rotate(-2deg);box-shadow:2px 3px #aaa397,0 18px 38px #0009}
+      #stock.folder:before {content:'';position:absolute;inset:-1.6% -3% -2%;background:linear-gradient(93deg,#94703e,#dcbf84 2%,#c7a86c);border-radius:4px;box-shadow:0 10px 24px #0007}
+      #stock span {position:absolute;left:2%;bottom:101%;background:#e5ca93;border-radius:6px 6px 0 0;padding:1% 6%;font:bold 16px monospace;color:#373021}
+      #stock span,#stock.folder:before {filter:brightness(var(--level))}
+      #stock canvas {position:relative;width:100%;box-shadow:1px 2px 3px #0006,3px 4px rgb(calc(210 * var(--level)) calc(206 * var(--level)) calc(194 * var(--level))),4px 5px #0005,5px 7px rgb(calc(230 * var(--level)) calc(225 * var(--level)) calc(212 * var(--level))),6px 9px 7px #0006;transform:rotate(1deg)}
+      #stock:not(.folder) canvas {box-shadow:none}
+      #stock:not(.folder) span {display:none}
+      #new-game {margin-left:8px}
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <small>Friday &nbsp; October 22, 2004</small>
+      <h1>Office</h1>
+      <button disabled>Loading office</button>
+      <button hidden id="new-game">New game</button>
+      <button id="settings-toggle" type="button">Settings</button>
+      <div id="settings" hidden>
+        <label>Master volume <input id="volume" type="range" min="0" max="1" step="0.05" /></label>
+        <label>Mouse sensitivity <input id="sensitivity" type="range" min="0.5" max="2" step="0.05" /></label>
+      </div>
+      <footer>
+        WASD &nbsp; Move　 /　 Shift &nbsp; Run　 /　 F &nbsp; UV　 /　 Mouse &nbsp; Look　 /　 Click &nbsp; Interact　 /　 L &nbsp; Letter　 /　 Click &nbsp; Wall switch &nbsp; / &nbsp; Esc &nbsp; Pause
+      </footer>
+    </main>
+    <div hidden id="dot"></div>
+    <div hidden id="hint">Click to use computer</div>
+    <button hidden id="leave">Esc　 Leave computer</button>
+    <section hidden id="inspection" aria-label="Document inspection">
+      <div id="drawer">
+        <small>Archive &nbsp; / &nbsp; Case files</small>
+        <h2><label for="digits">Case number</label></h2>
+        <p>Enter the four-digit reference. Files must stay in the archive.</p>
+        <form id="lookup">
+          <input id="digits" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="0000" aria-describedby="lookup-result">
+          <button type="submit">Open folder</button>
+        </form>
+        <output id="lookup-result" for="digits" aria-live="polite"></output>
+      </div>
+      <div id="sheet"><div id="stock"><span></span><canvas></canvas></div></div>
+      <article>
+        <header></header>
+        <div id="copy" tabindex="0"></div>
+        <nav>
+          <button id="prev">← Previous</button><button id="next">Next →</button>
+          <button id="turn">Flip · Space</button>
+        </nav>
+      </article>
+      <button id="close-doc">Esc　 Close</button>
+    </section>
+    <aside id="held" hidden></aside>
+    <aside id="found" hidden role="status" aria-atomic="true">
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="23.5" cy="12.5" r="8.5"/>
+        <circle cx="26" cy="10" r="1.5"/>
+        <path d="M16 16.5 4 28.5V32h5v-4h4v-4h3l4-4"/>
+      </svg>
+      <div><strong>Secret discovered</strong><span></span></div>
+    </aside>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
+

@@ -1,0 +1,474 @@
+import { vesselShader } from "./cooler.js";
+import { illuminate } from "./panelLight.js";
+import { rainMap, glazing } from "./rain.js";
+import { invalidateGlass } from "./windows.js";
+import { shadows } from "./penumbra.js";
+import {
+  transport,
+  sampling,
+  shade,
+  edgeNormals,
+  localReflections,
+} from "./transport.js";
+import { patina, finishWear } from "./wear.js";
+import { bake } from "./occlusion.js";
+import * as T from "three";
+import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
+import { power, powered, supply, wire, roomShader } from "./circuits.js";
+import { scene } from "./geometry.js";
+export const camera = new T.PerspectiveCamera(64, 1, 0.045, 235);
+camera.layers.enable(1);
+camera.layers.enable(2);
+camera.rotation.order = "YXZ";
+const renderer = new T.WebGLRenderer({ powerPreference: "high-performance" });
+export const view = renderer.domElement;
+document.body.prepend(view);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
+scene.background = new T.Color(0x1f2938);
+scene.fog = new T.FogExp2(0x244061, 0.02);
+let refreshProbe;
+export function toggleLights(name = "office") {
+  invalidateGlass();
+  supply(name, !powered(name));
+  probeDirty = true;
+  return powered(name);
+}
+let probeDirty = false;
+const sun = new T.DirectionalLight(0x8db5df, 0.156);
+sun.position.set(-16, 3.55, 5);
+sun.castShadow = true;
+Object.assign(sun.shadow.camera, {
+  left: -10,
+  right: 10,
+  bottom: -5,
+  top: 5,
+  near: 0.1,
+  far: 35,
+});
+sun.shadow.mapSize.set(4096, 2048);
+sun.shadow.bias = -0.00009;
+sun.shadow.normalBias = 0.006;
+const key = new T.SpotLight(0xe0ffdd, 2.84, 5, 1.26, 0.84);
+key.position.set(-2, 2.85, 1.69);
+key.target.position.set(-2, 0, 2.45);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.normalBias = 0.003;
+key.shadow.bias = -0.0002;
+scene.add(key, key.target);
+const kitchen = new T.SpotLight(0xffedc4, 1.54, 3.8, 1.24, 0.8);
+kitchen.position.set(14, 2.73, 4.5);
+kitchen.target.position.set(12.55, 0.9, 5.2);
+kitchen.castShadow = true;
+kitchen.shadow.mapSize.set(1024, 1024);
+kitchen.shadow.normalBias = 0.002;
+kitchen.shadow.bias = -0.0002;
+scene.add(kitchen, kitchen.target);
+// Aged fixtures in the meeting and records rooms. These also shade small details on the table.
+function downlight(x, z, color, intensity, aimX, aimZ) {
+  const lamp = new T.SpotLight(color, intensity, 5.3, 1.16, 0.83);
+  lamp.position.set(x, 2.77, z);
+  lamp.target.position.set(aimX, 0.6, aimZ);
+  lamp.castShadow = true;
+  lamp.shadow.mapSize.set(1024, 1024);
+  lamp.shadow.camera.near = 0.08;
+  lamp.shadow.bias = -0.0001;
+  lamp.shadow.normalBias = 0.0021;
+  scene.add(lamp, lamp.target);
+  return lamp;
+}
+const meeting = downlight(-6, -4.5, 0xeaffca, 2.45, -5, -4.22);
+const archive = downlight(14, -4.5, 0xc8e4ff, 2.4, 15.2, -4.9);
+wire("office", key);
+wire("kitchen", kitchen);
+wire("conference", meeting);
+wire("storage", archive);
+scene.add(sun, new T.HemisphereLight(0x7192ab, 0x443746, 0.027));
+const spill = new T.SpotLight(0xff9b58, 1.83, 8, 1.08, 0.72);
+spill.position.set(-8.14, 1.21, 3.98);
+spill.target.position.set(-4, 1.86, 1.64);
+spill.castShadow = true;
+spill.shadow.mapSize.set(1024, 1024);
+spill.shadow.normalBias = 0.003;
+spill.shadow.bias = -0.00015;
+spill.shadow.camera.near = 0.04;
+scene.add(spill, spill.target);
+// Apply the same directional irradiance and penumbra model to all PBR surfaces.
+export function lighting() {
+  const done = new Set();
+  const field = bake();
+  scene.traverse((o) => {
+    const m = o.material;
+    if (!m?.isMeshStandardMaterial || done.has(m)) return;
+    done.add(m);
+    const rolled = m.userData.rolled;
+    m.customProgramCacheKey = () =>
+      (m.userData.worn ? "plaster" : m.userData.finish ? "finish" : "office") +
+      (m.userData.ior ? "-vessel" : "") +
+      (rolled ? "-edges" : "") +
+      (m.userData.floor ? "-floor" : m.userData.fabric ? "-cloth" : "");
+    m.onBeforeCompile = (s) => {
+      const varyings =
+        "varying vec3 wp;\n" + (rolled ? "varying vec2 vFaceUV,vDims;\n" : "");
+      s.vertexShader =
+        varyings +
+        (rolled ? "attribute vec2 faceDims;\n" : "") +
+        s.vertexShader.replace(
+          "#include <project_vertex>",
+          "#include <project_vertex>\nwp=(modelMatrix*vec4(transformed,1.)).xyz;" +
+            (rolled ? "vFaceUV=uv;vDims=faceDims;" : ""),
+        );
+      s.uniforms.density = { value: field };
+      s.uniforms.circuits = { value: power };
+      s.uniforms.transport = { value: transport };
+      s.fragmentShader =
+        "uniform highp sampler3D density;\n" +
+        varyings +
+        roomShader +
+        "\n#define ceiling roomPower(wp.xz)\n" +
+        sampling +
+        s.fragmentShader.replace("#include <lights_fragment_end>", shade);
+      s.fragmentShader = s.fragmentShader.replace(
+        "#include <shadowmap_pars_fragment>",
+        shadows,
+      );
+      s.fragmentShader = s.fragmentShader.replace(
+        "#include <envmap_physical_pars_fragment>",
+        localReflections,
+      );
+      if (rolled)
+        s.fragmentShader = s.fragmentShader.replace(
+          "#include <normal_fragment_maps>",
+          edgeNormals,
+        );
+      illuminate(s);
+      if (m.userData.ior) vesselShader(s, m.userData.ior);
+      // A single invalid HDR fragment poisons an entire 128 px bloom tile.
+      // Keep the material's diffuse response if an edge-on specular sample
+      // is singular. Limit energy before the GPU builds the half-float mips.
+      s.fragmentShader = s.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+        if(any(greaterThanEqual(floatBitsToUint(abs(outgoingLight)),uvec3(0x7f800000u))))
+          outgoingLight=diffuseColor.rgb*(.012+.085*ceiling);
+        outgoingLight=clamp(outgoingLight,vec3(0.),vec3(48.));
+        #include <opaque_fragment>`,
+      );
+      // Low-pile carpet tiles catch the light differently along the nap.
+      if (m.userData.floor)
+        s.fragmentShader = s.fragmentShader.replace(
+          "#include <map_fragment>",
+          `#include <map_fragment>
+       vec2 grid=wp.xz/.61;
+       vec2 distToJoint=.5-abs(fract(grid)-.5);
+       float tile=fract(sin(dot(floor(grid),vec2(99.1,71.3)))*4167.52);
+       vec3 viewDir=normalize(cameraPosition-wp);
+       float nap=tile>.5?abs(viewDir.x):abs(viewDir.z);
+       float joint=1.-smoothstep(.0,.004,min(distToJoint.x,distToJoint.y));
+       joint*=clamp(.004/max(.0001,max(fwidth(grid.x),fwidth(grid.y))),0.,1.);
+       diffuseColor.rgb*=1.06+.14*tile+.16*nap-.22*joint;
+       `,
+        );
+      if (m.userData.fabric)
+        s.fragmentShader = s.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          `
+       float sheen=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
+       outgoingLight+=sheen*(.25*reflectedLight.indirectDiffuse+vec3(.005,.007,.008)*(.02+.98*ceiling));
+       #include <opaque_fragment>`,
+        );
+      if (m.userData.worn) patina(s);
+      else if (m.userData.finish) finishWear(s, m.userData.finish);
+    };
+  });
+}
+// Reuse a single cube and refresh it only when a source changes.
+export function reflections() {
+  const cube = new T.WebGLCubeRenderTarget(384, {
+    type: T.HalfFloatType,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  });
+  // Match the PMREM layout during capture so the same physical programs
+  // are used with and without specular feedback. No sampler reads from an
+  // attachment while the cube camera writes its six faces.
+  const black = new T.DataTexture(new Uint8Array(768 * 1024 * 4), 768, 1024);
+  black.mapping = T.CubeUVReflectionMapping;
+  black.needsUpdate = true;
+
+  const probe = new T.CubeCamera(0.08, 60, cube);
+  probe.position.set(-0.42, 1.53, 0.92);
+  refreshProbe = () => {
+    scene.environment = black;
+    scene.environmentIntensity = 0;
+    probe.update(renderer, scene);
+    scene.environment = cube.texture;
+    scene.environmentIntensity = 0.56;
+    probeDirty = false;
+  };
+  probeDirty = true;
+  // Retain full detail for the player, shadow depth and washroom mirror.
+  // Omit batches consisting entirely of tiny parts from faint glass reflections.
+  for (const item of scene.children) {
+    if (item.userData.fine) item.layers.set(2);
+    if (item.userData.restroom) item.camera.layers.enable(2);
+  }
+  scene.environmentIntensity = 0.56;
+}
+const target = new T.WebGLRenderTarget(1, 1, {
+  generateMipmaps: true,
+  minFilter: T.LinearMipMapLinearFilter,
+  type: T.HalfFloatType,
+  depthTexture: new T.DepthTexture(1, 1),
+});
+const post = new T.Scene(),
+  ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const size = new T.Vector2();
+// Integrate in-scattered street and fluorescent light along each view ray.
+// All distances are metres. The two shadow maps are shared with direct lighting.
+const air = `
+ uniform mat4 worldFromView,streetMatrix,moonMatrix;
+ uniform sampler2D streetDepth,moonDepth;
+ ${roomShader}
+ uniform float reading;
+ float transmitted(sampler2D depths,vec4 projected){
+ vec3 st=projected.xyz/projected.w;
+ if(projected.w<=0.||any(lessThan(st,vec3(0.)))||any(greaterThan(st,vec3(1.))))return 0.;
+ float blocker=dot(textureLod(depths,st.xy,0.),vec4(.99609375,.0038909912,.000015199,.0000000596));
+ return step(st.z-.0004,blocker);
+ }
+ vec3 atmosphere(vec3 endpoint,float jitter){
+ vec3 eye=worldFromView[3].xyz;
+ vec3 segment=mat3(worldFromView)*endpoint; if(segment.x<-.001)segment*=clamp((-8.05-eye.x)/segment.x,0.,1.);
+ float lengthRay=length(segment);
+ vec3 energy=vec3(0.);
+ vec4 startMoon=moonMatrix*vec4(eye,1.),endMoon=moonMatrix*vec4(segment,0.);
+ vec4 startStreet=streetMatrix*vec4(eye,1.),endStreet=streetMatrix*vec4(segment,0.);
+ float phase=pow(max(0.,dot(normalize(segment),normalize(vec3(-16.,3.55,5.)))),5.);
+ for(int i=0;i<16;i++){
+ float t=(float(i)+jitter)/16.;
+ vec3 at=eye+t*segment;
+ float moon=transmitted(moonDepth,startMoon+t*endMoon);
+ float beam=transmitted(streetDepth,startStreet+t*endStreet);
+ vec3 d=at-vec3(-8.14,1.21,3.98);
+ float cone=smoothstep(.48,.965,dot(normalize(d),normalize(vec3(4.14,.65,-2.34))));
+ float warm=beam*cone/(1.+dot(d,d)*.34);
+ energy+=vec3(.31,.53,.91)*moon*(.00085+.0024*phase);
+ energy+=vec3(1.,.51,.19)*warm*.014;
+ vec3 bulb=at-vec3(-2.648,1.16,2.117);
+ energy+=circuits[1]*vec3(1.,.54,.18)*smoothstep(.0,.08,-bulb.y)*.038/(1.+130.*dot(bulb,bulb));
+ vec2 cell=floor(at.xz/vec2(4.,3.));
+ vec3 dist=vec3(at.xz-cell*vec2(4.,3.)-vec2(2.,1.5),at.y-2.95);
+ float activeLamp=(cell.x==0.&&cell.y>=0.||cell.x== -2.&&cell.y==0.||cell.x== -1.&&cell.y== -1.)?0.:1.;
+ energy+=roomPower(at.xz)*activeLamp*vec3(.75,1.,.83)*.016*exp(-2.3*dot(dist,dist));
+ }
+ return energy*lengthRay/16.;
+ }
+ `;
+const fx = new T.ShaderMaterial({
+  transparent: true,
+  depthTest: false,
+  depthWrite: false,
+  uniforms: {
+    worldFromView: { value: camera.matrixWorld },
+    streetMatrix: { value: spill.shadow.matrix },
+    moonMatrix: { value: sun.shadow.matrix },
+    circuits: { value: power },
+    reading: { value: 0 },
+    sampleWeight: { value: 1 },
+    streetDepth: { value: null },
+    moonDepth: { value: null },
+    rain: { value: rainMap() },
+    src: { value: target.texture },
+    dep: { value: target.depthTexture },
+    size: { value: size },
+    lens: { value: camera.projectionMatrixInverse },
+  },
+  vertexShader:
+    "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
+  fragmentShader:
+    air +
+    `varying vec2 v;
+ uniform sampler2D src,dep;
+ uniform mat4 lens;
+ uniform vec2 size;
+ uniform float sampleWeight;
+ ${glazing}
+ vec3 pos(vec2 u){vec4 p=lens*vec4(u*2.-1.,texture2D(dep,u).r*2.-1.,1.);return p.xyz/p.w;}
+ void main(){
+ vec3 p=pos(v),n=normalize(cross(dFdx(p),dFdy(p)));
+ float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ float a=grain*6.28+2.4*(1./sampleWeight-1.),occ=0.;
+ vec3 c=texture2D(src,v).rgb,halo=vec3(0.);
+ vec3 bounce=vec3(0.);
+ vec3 mist=reading>.5?vec3(0.):atmosphere(p,grain);
+ for(int i=0;i<16;i++){
+ float t=(float(i)+.5)/16.;
+ vec2 dir=vec2(cos(a),sin(a))/size;
+ vec3 q=pos(v+dir*(1.+t*t*min(110.,size.y*.36/-p.z)))-p;
+ float d=length(q);
+ // Reduce self-shadowing on shallow slopes and reject distant silhouettes.
+ occ+=max(0.,dot(n,q)/max(.0001,d)-.15)*(1.-smoothstep(.025,.31,d));
+ halo+=max(vec3(0.),min(vec3(5.),textureLod(src,v+dir*t*t*68.,2.).rgb)-.68);
+ // Gather diffuse colour from visible neighbouring surfaces.
+ float facing=max(0.,dot(n,q)/max(.001,d));
+ vec3 adjacent=textureLod(src,v+dir*(1.+t*t*min(110.,size.y*.36/-p.z)),2.).rgb;
+ bounce+=min(vec3(.32),adjacent)*facing*(1.-smoothstep(.03,.46,d));
+ a+=2.4;
+ }
+ // Frost distant detail only beyond the exterior window wall.
+ vec3 worldPos=(worldFromView*vec4(p,1.)).xyz;
+ if(worldPos.x < -8.18){
+ c=windowView(worldPos,v,c);
+ }
+ vec3 scatter=textureLod(src,v,5.).rgb;
+ c=c*exp(-occ*.235)+halo*.008+max(vec3(0.),scatter-.39)*.07;
+ if(reading<.5) c+=textureLod(src,v,6.).rgb*.014;
+ if(reading<.5){
+ c+=mist+sqrt(max(c,vec3(0.)))*bounce*.031;
+ vec3 veil=vec3(0.);
+ for(int j=2;j<=7;j++){
+ float level=float(j);
+ vec2 dx=vec2(exp2(level)*.46,0.)/size;
+ vec2 dy=vec2(0.,exp2(level)*.46)/size;
+ vec3 blur=.25*(textureLod(src,v+dx,level).rgb+textureLod(src,v-dx,level).rgb+textureLod(src,v+dy,level).rgb+textureLod(src,v-dy,level).rgb);
+ veil+=max(blur-.14,vec3(0.))*.01;
+ }
+ c+=veil*vec3(1.05,1.,.88);
+ }
+ 
+ c+=reading>.5?vec3(0.):.020*sqrt(max(c,vec3(0.)))*roomPower(worldPos.xz);
+ c*=1.47-.43*dot(v-.5,v-.5);
+ c=(c*(2.46*c+.03))/(c*(2.43*c+.59)+.14);
+ c=pow(max(c,vec3(0.)),vec3(.46));
+
+ gl_FragColor=vec4(c*.986+vec3(.009,.012,.017)+(grain-.5)*.013,sampleWeight);
+ }`,
+});
+post.add(new T.Mesh(new T.PlaneGeometry(2, 2), fx));
+const aaScene = new T.Scene(),
+  aaTarget = new T.WebGLRenderTarget(1, 1);
+const aa = new T.ShaderMaterial({
+  ...FXAAShader,
+  // The antialiasing pass has no mip chain. Use explicit LOD in its edge search.
+  fragmentShader: FXAAShader.fragmentShader
+    .replace(
+      "return texture( tex2D, uv );",
+      "return textureLod( tex2D, uv, 0.0 );",
+    )
+    // Use a single exit for ANGLE on Direct3D.
+    .replace(
+      /if \( ShouldSkipPixel\( luminance \) \) \{[^}]*\}/,
+      "if (!ShouldSkipPixel(luminance)) {",
+    )
+    .replace("return Sample( tex2D, uv );", "} return Sample( tex2D, uv );")
+    .replace(
+      "gl_FragColor = ApplyFXAA( tDiffuse, resolution.xy, vUv );",
+      `
+ vec2 axis=vUv-.5;
+ float radius=dot(axis,axis);
+ vec2 uv=.5+axis*(.968+.064*radius);
+ vec3 image=ApplyFXAA(tDiffuse,resolution.xy,uv).rgb;
+ vec2 fringe=radius*axis*resolution*1.35;
+ image.r=mix(image.r,texture2D(tDiffuse,uv+fringe).r,.55);
+ image.b=mix(image.b,texture2D(tDiffuse,uv-fringe).b,.55);
+ vec3 avg=.25*(texture2D(tDiffuse,uv+vec2(resolution.x,0.)).rgb+texture2D(tDiffuse,uv-vec2(resolution.x,0.)).rgb+texture2D(tDiffuse,uv+vec2(0.,resolution.y)).rgb+texture2D(tDiffuse,uv-vec2(0.,resolution.y)).rgb);
+ image+=.22*clamp(image-avg,vec3(-.12),vec3(.12));
+ gl_FragColor=vec4(image*(1.-radius*radius*.32),1.);
+ `,
+    ),
+});
+aa.uniforms.tDiffuse.value = aaTarget.texture;
+aaScene.add(new T.Mesh(new T.PlaneGeometry(2, 2), aa));
+export function resize() {
+  invalidateGlass();
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(
+    Math.min(
+      Math.max(1.4, devicePixelRatio),
+      1920 / innerWidth,
+      1200 / innerHeight,
+    ),
+  );
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.getDrawingBufferSize(size);
+  target.setSize(size.x, size.y);
+  aaTarget.setSize(size.x, size.y);
+  aa.uniforms.resolution.value.set(1 / size.x, 1 / size.y);
+}
+resize();
+// Rotated subpixel pattern. Only accumulate when the view is stationary.
+// A new input immediately replaces the prior image, avoiding temporal trails.
+const pattern = [
+  [0.375, 0.125],
+  [-0.125, 0.375],
+  [-0.375, -0.125],
+  [0.125, -0.375],
+];
+let remaining = 0,
+  checkPixels = false;
+export function validateHDR() {
+  checkPixels = true;
+  try {
+    render();
+    while (refine()) {}
+  } finally {
+    checkPixels = false;
+  }
+}
+export function render(reading = false) {
+  remaining = reading ? 0 : pattern.length;
+  fx.uniforms.sampleWeight.value = 1;
+  draw(reading);
+}
+export function refine() {
+  if (!remaining) return false;
+  const i = pattern.length - remaining--,
+    [x, y] = pattern[i];
+  const matrix = camera.projectionMatrix;
+  matrix.elements[8] += (2 * x) / size.x;
+  matrix.elements[9] += (2 * y) / size.y;
+  camera.projectionMatrixInverse.copy(matrix).invert();
+  fx.uniforms.sampleWeight.value = 1 / (i + 2);
+  draw(false);
+  camera.updateProjectionMatrix();
+  return true;
+}
+function draw(reading) {
+  if (probeDirty) refreshProbe();
+  if (reading) invalidateGlass();
+  for (const item of scene.children)
+    if (item.userData.restroom)
+      item.visible = camera.position.x > 14.1 && camera.position.z > -0.95;
+  renderer.setRenderTarget(target);
+  renderer.render(scene, camera);
+  if (import.meta.env.DEV && checkPixels) {
+    const data = new Uint16Array(size.x * size.y * 4);
+    renderer.readRenderTargetPixels(target, 0, 0, size.x, size.y, data);
+    let bad = 0;
+    for (let i = 0; i < data.length; i++) {
+      if ((data[i] & 31744) === 31744) {
+        bad++;
+      }
+    }
+    if (bad) throw Error("Non-finite HDR components: " + bad);
+  }
+  fx.uniforms.moonDepth.value = sun.shadow.map.texture;
+  fx.uniforms.streetDepth.value = spill.shadow.map.texture;
+  fx.uniforms.reading.value = reading ? 1 : 0;
+  if (reading) {
+    renderer.setRenderTarget(null);
+    renderer.render(post, ortho);
+    return;
+  }
+  renderer.setRenderTarget(aaTarget);
+  renderer.autoClear = fx.uniforms.sampleWeight.value === 1;
+  renderer.render(post, ortho);
+  renderer.autoClear = true;
+  renderer.setRenderTarget(null);
+  renderer.render(aaScene, ortho);
+}

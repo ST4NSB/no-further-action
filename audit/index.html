@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Office rendering review</title>
+  <style>
+    body {
+      max-width: 1100px;
+      margin: 4vh auto;
+      padding: 0 16px;
+      background: #14181b;
+      color: #e5e9ec;
+      font: 16px/1.5 system-ui;
+    }
+    h1 {
+      font-size: 1.55rem;
+      font-weight: 550;
+    }
+    header,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    select,
+    button {
+      background: #232b31;
+      color: inherit;
+      padding: 9px 13px;
+      border: 1px solid #57616a;
+      border-radius: 6px;
+      font: inherit;
+    }
+    figure {
+      position: relative;
+      margin: 18px 0 8px;
+      cursor: ew-resize;
+      touch-action: pan-y;
+      --split: 50%;
+    }
+    img {
+      display: block;
+      width: 100%;
+    }
+    #right {
+      position: absolute;
+      inset: 0;
+      clip-path: inset(0 0 0 var(--split));
+    }
+    figure::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--split);
+      width: 1px;
+      background: #f1dbab;
+    }
+    input {
+      flex: 1;
+      accent-color: #f1dbab;
+    }
+    p {
+      color: #b4bec5;
+    }
+  </style>
+  <h1>Office rendering review</h1>
+  <header>
+    <select id="view" aria-label="View"></select>
+    <select id="light" aria-label="Overhead lights">
+      <option value="on">Lights on</option>
+      <option value="off">Lights off</option>
+    </select>
+    <select id="mode" aria-label="Comparison">
+      <option value="after integrated">Before vs integrated lighting</option>
+      <option value="before integrated">Original vs current build</option>
+      <option value="before after">Original vs updated assets</option>
+      <option value="after preview">Updated assets vs REAL-04 preview</option>
+      <option value="before preview">Original vs REAL-04 preview</option>
+    </select>
+  </header>
+  <figure>
+    <img id="left" alt="Left comparison" /><img
+      id="right"
+      alt="Right comparison"
+    />
+  </figure>
+  <footer>
+    <span></span
+    ><input
+      aria-label="Comparison divider"
+      type="range"
+      value="50"
+    /><span></span>
+  </footer>
+  <p>
+    Drag the divider to compare matching frames. The integrated build switches
+    off the task lamp with the office lights and starts with the CRT off.
+    Earlier captures keep both powered in low light. For individual room tests,
+    open the
+    <a style="color: #f1dbab" href="circuits/index.html">switch comparison</a>.
+  </p>
+  <script type="module">
+    const $ = (s) => document.querySelector(s),
+      frame = $("figure"),
+      slider = $("input");
+    for (const v of "cooler jug cabinet brewer office desk keys chair sink coffee glass archive".split(
+      " ",
+    ))
+      $("#view").add(new Option(v[0].toUpperCase() + v.slice(1), v));
+    function refresh() {
+      const labels = {
+        before: "Original",
+        after: "Updated assets",
+        integrated: "Integrated lighting",
+        preview: "REAL-04 preview",
+      };
+      $("#mode")
+        .value.split(" ")
+        .forEach((folder, i) => {
+          document.querySelectorAll("span")[i].textContent = labels[folder];
+          document.querySelectorAll("img")[i].src =
+            folder + "/" + $("#view").value + "-" + $("#light").value + ".jpg";
+        });
+    }
+    document.querySelectorAll("select").forEach((s) => (s.onchange = refresh));
+    slider.oninput = () =>
+      frame.style.setProperty("--split", slider.value + "%");
+    frame.onpointerdown = (e) => {
+      frame.setPointerCapture(e.pointerId);
+      move(e);
+    };
+    frame.onpointermove = (e) => {
+      if (frame.hasPointerCapture(e.pointerId)) move(e);
+    };
+    function move(e) {
+      slider.value =
+        (100 * (e.clientX - frame.getBoundingClientRect().left)) /
+        frame.clientWidth;
+      slider.oninput();
+    }
+    frame.ondragstart = () => false;
+    refresh();
+  </script>
+</html>

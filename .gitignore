@@ -1,0 +1,11 @@
+node_modules/
+dist/
+qa-*.jpg
+qa-*.jpeg
+qa-*.png
+.dev/
+.bake/
+# Captured audit screenshots
+audit/**/*.jpg
+audit/**/*.jpeg
+audit/**/*.png

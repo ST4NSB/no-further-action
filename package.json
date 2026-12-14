@@ -1,0 +1,24 @@
+{
+  "name": "web-realistic-office",
+  "version": "1.0.0",
+  "description": "Office",
+  "scripts": {
+    "bake": "node tools/bake.mjs",
+    "compare": "node tools/compare.mjs",
+    "test": "node check.mjs",
+    "dev": "node build.mjs dev",
+    "build": "node build.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "type": "module",
+  "devDependencies": {
+    "esbuild": "^0.25.12",
+    "playwright": "^1.56.1",
+    "prettier": "^3.6.2"
+  }
+}

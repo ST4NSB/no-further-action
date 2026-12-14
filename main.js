@@ -349,6 +349,11 @@ function tick(t) {
   }
   const dt = Math.min(0.25, (t - last) / 1000);
   last = t;
+  // Refresh the interaction prompt on the frame we return to the desk.
+  if (state === "in" || state === "out") {
+    animate(dt);
+    dirty = true;
+  }
   if (state === "walk") {
     // Keep collision steps short even when a frame takes longer than 50 ms.
     const steps = Math.max(1, Math.ceil(dt / 0.05));
@@ -370,10 +375,6 @@ function tick(t) {
           : "Click to turn on computer";
       if (hint.textContent !== prompt) hint.textContent = prompt;
     }
-  }
-  if (state === "in" || state === "out") {
-    animate(dt);
-    dirty = true;
   }
   if (state === "pc" && computer.tick()) dirty = true;
   if (touch) syncTouch();

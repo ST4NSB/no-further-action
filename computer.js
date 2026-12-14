@@ -1,3 +1,4 @@
+import { compatible } from "./pipeline.js";
 import { icon } from "./pc-icons.js";
 import { recordQuery, recordsUI, recordsKey, emailUI, scrollEmail, startEmailScroll, dragEmailScroll, endEmailScroll, openInstructions, shift } from "./records.js";
 import { desktopApps } from "./desktop.js";
@@ -6,13 +7,25 @@ import { connect } from "./circuits.js";
 import * as T from "three";
 import { home, sites } from "./sites.js";
 const canvas = document.createElement("canvas");
-canvas.width = 1600;
-canvas.height = 1200;
-const c = canvas.getContext("2d"),
-  map = new T.CanvasTexture(canvas);
-c.scale(2, 2);
+// Touch uses the DOM canvas for reading. Only the distant in-world CRT
+// needs a WebGL texture, including during the approach and exit.
+const compact = compatible && document.documentElement.classList.contains("touch");
+const scale = compact ? 1 : 2;
+canvas.width = 800 * scale;
+canvas.height = 600 * scale;
+const c = canvas.getContext("2d");
+c.scale(scale, scale);
+const preview = compact ? document.createElement("canvas") : canvas;
+if (compact) {
+  preview.width = 320;
+  preview.height = 240;
+}
+const map = new T.CanvasTexture(preview);
 map.colorSpace = T.SRGBColorSpace;
-map.anisotropy = 8;
+if (compact) {
+  map.generateMipmaps = false;
+  map.minFilter = T.LinearFilter;
+} else map.anisotropy = 8;
 const display = new T.MeshBasicMaterial({ map });
 // The desktop texture is already decoded from sRGB. Target a modest paper
 // white in display space and invert the office film curve into linear HDR.
@@ -124,13 +137,14 @@ function wallpaper() {
       rect(x, y, 0.6, length, Math.random() < 0.48 ? "#fffac52b" : "#1d34052e");
     }
   }
-  return c.getImageData(0, 0, 1600, 1200);
+  if (!compact) return c.getImageData(0, 0, canvas.width, canvas.height);
 }
 const bg = wallpaper();
 const bgSource = document.createElement("canvas");
-bgSource.width = 1600;
-bgSource.height = 1200;
-bgSource.getContext("2d").putImageData(bg, 0, 0);
+bgSource.width = canvas.width;
+bgSource.height = canvas.height;
+if (compact) bgSource.getContext("2d").drawImage(canvas, 0, 0);
+else bgSource.getContext("2d").putImageData(bg, 0, 0);
 function navigate(url, add = true) {
   url = url
     .trim()
@@ -308,7 +322,8 @@ const apps = desktopApps({ rect, grad, label, hit, c });
 const mines = minefield({ rect, grad, label, hit, c });
 function draw() {
   links = [];
-  c.putImageData(bg, 0, 0);
+  if (compact) c.drawImage(bgSource, 0, 0);
+  else c.putImageData(bg, 0, 0);
   const browser = "Internet Explorer";
   if (!app)
     for (const [name, y] of [
@@ -445,6 +460,10 @@ function draw() {
     hit(4, 505, 257, 60, () => document.querySelector("#leave").click());
   }
   map.needsUpdate = true;
+  if (compact) updatePreview();
+}
+function updatePreview() {
+  preview.getContext("2d").drawImage(canvas, 0, 0, preview.width, preview.height);
 }
 draw();
 function at(x, y) {

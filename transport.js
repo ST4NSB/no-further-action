@@ -1,3 +1,4 @@
+import { compatible } from "./pipeline.js";
 import { channels, connect, roomAt, powered } from "./circuits.js";
 import * as T from "three";
 
@@ -10,9 +11,9 @@ if (bytes.length !== 224 * 144 * depth * 3)
 // Combine the seven source slabs only on a switch change. Exact integer
 // energy avoids drift after repeated toggles. Keep just one volume on GPU.
 const size = 224 * 144 * 96 * 3;
-const energy = new Uint32Array(size);
+const energy = compatible ? null : new Uint32Array(size);
 const combined = bytes.slice(0, size);
-for (let i = 0; i < size; i++) energy[i] = combined[i] ** 2;
+if (energy) for (let i = 0; i < size; i++) energy[i] = combined[i] ** 2;
 export const transport = new T.Data3DTexture(combined, 224, 144, 96);
 channels.forEach((name, k) => {
   if (!k) return;
@@ -21,12 +22,22 @@ channels.forEach((name, k) => {
   connect(name, (on) => {
     if (active === on) return;
     active = on;
+    // On constrained devices recompute only affected components from the
+    // enabled sources. Avoid a 35 MiB accumulator without rounding drift.
+    const sources = energy ? null : channels.flatMap((id, index) =>
+      powered(id) ? [index * size] : [],
+    );
     const sign = on ? 1 : -1;
     for (let i = 0; i < size; i++) {
       const c = slab[i];
       if (!c) continue;
-      energy[i] += sign * c * c;
-      combined[i] = Math.min(255, Math.round(Math.sqrt(energy[i])));
+      let sum = 0;
+      if (energy) sum = energy[i] += sign * c * c;
+      else for (let j = 0; j < sources.length; j++) {
+        const value = bytes[sources[j] + i];
+        sum += value * value;
+      }
+      combined[i] = Math.min(255, Math.round(Math.sqrt(sum)));
     }
     transport.needsUpdate = true;
   });

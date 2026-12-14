@@ -169,6 +169,19 @@ try {
     await pose([7.03, 1.58, -1.15], [7.03, 1.053, -2.187], ["office"]);
     await tap("use");
     await wait("terminal");
+    assert.deepEqual(await p.evaluate(() => {
+      const { canvas } = office.computer;
+      const map = office.screen.material.map;
+      return [canvas.width, canvas.height, map.image.width, map.image.height, map.generateMipmaps];
+    }), [800, 600, 320, 240, false]);
+    for (let i = 0; i < 2; i++) {
+      await tap("pc-back");
+      await wait("pad");
+      await wait("use");
+      await tap("use");
+      await wait("terminal");
+      assert.equal(await p.evaluate(() => office.computer.info.app), "Email");
+    }
     await shot("pc");
     if (!safari) {
       await touches("touchStart", [270, 290]);

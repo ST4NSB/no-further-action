@@ -19,6 +19,8 @@ Move with WASD, hold Shift to run, look with the mouse, and click to interact. E
 
 At Desk 05, turn on the computer to read Helen's instructions in Email; use Records to review cases. Assigned cases unlock in order. Retrieve each corresponding folder from the archive cabinet using its four-digit reference and view its first page before submitting a review. Use the document controls or arrow keys to navigate; Space flips a supported page, and Escape closes inspection. Both review decisions count toward the shift. There is no real-time deadline or persistent shift progress.
 
+The computer desktop also has two optional games: **Pairs**, a matching-card game, and **Minefield**. In Minefield, click squares to reveal them and use the mode button to place or remove flags. Both games open only when selected.
+
 ## Build and check
 
 - `npm run build` writes a minified static site in `dist/`. Serve this folder over HTTP. Opening the HTML directly via file URLs can block module loading.

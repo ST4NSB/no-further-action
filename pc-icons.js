@@ -41,6 +41,18 @@ export function icon(c, name, x, y, size) {
     line("M2 29L14 19H17L28 29", "#ac7320");
     shape("M2 12L15 23L28 12Z", "#fff", "#ffecaa", "#996a17");
     line("M3 28L12 21M18 21L27 28", "#fff8d2");
+  } else if (name === "Pairs") {
+    shape("M3 5H21V29H3Z", "#ffffff", "#d2dce9");
+    shape("M11 2H29V26H11Z", "#fffdf4", "#dce6f6");
+    c.fillStyle = "#c92835";
+    c.font = "bold 18px Arial";
+    c.fillText("♥", 12, 20);
+  } else if (name === "Minefield") {
+    shape("M3 3H29V29H3Z", "#f6f6ef", "#a5b2c3");
+    c.fillStyle = "#253750";
+    c.beginPath(); c.arc(16, 16, 7, 0, Math.PI * 2); c.fill();
+    line("M16 5V27M5 16H27M8 8L24 24M24 8L8 24", "#253750", 2);
+    c.fillStyle = "white"; c.fillRect(12, 11, 3, 3);
   } else if (name === "lock") {
     line("M9 16V10A7 7 0 0 1 23 10V16", "#637580", 4);
     shape("M5 14H27V30H5Z", "#fff2ae", "#c59739", "#8a682e");

@@ -1,6 +1,7 @@
 import { icon } from "./pc-icons.js";
 import { recordsUI, recordsKey, emailUI, scrollEmail, startEmailScroll, dragEmailScroll, endEmailScroll, openInstructions, shift } from "./records.js";
 import { desktopApps } from "./desktop.js";
+import { minefield } from "./minefield.js";
 import { connect } from "./circuits.js";
 import * as T from "three";
 import { home, sites } from "./sites.js";
@@ -304,6 +305,7 @@ function page() {
   label("Local intranet", 668, 555, 13);
 }
 const apps = desktopApps({ rect, grad, label, hit, c });
+const mines = minefield({ rect, grad, label, hit, c });
 function draw() {
   links = [];
   c.putImageData(bg, 0, 0);
@@ -312,6 +314,8 @@ function draw() {
     for (const [name, y] of [
       ["Records", 40],
       ["Email", 145],
+      ["Pairs", 250],
+      ["Minefield", 355],
     ]) {
       c.save();
       c.shadowColor = "#00102da6";
@@ -375,6 +379,7 @@ function draw() {
       toolbar();
       page();
     } else if (app === "Pairs") apps.game();
+    else if (app === "Minefield") mines.draw();
     else if (app === "Notes") apps.notes();
     else {
       rect(14, 40, 772, 520, "white");
@@ -429,11 +434,11 @@ function draw() {
     rect(4, 333, 257, 172, "white");
     label("Johan Lenonian", 19, 317, 17, "white", "bold");
     hit(0, 288, 265, 278, () => {}, "default");
-    ["Records", "Email"].forEach((name, i) => {
-      const y = 339 + i * 47;
+    ["Records", "Email", "Pairs", "Minefield"].forEach((name, i) => {
+      const y = 335 + i * 42;
       icon(c, name, 15, y + 4, 32);
       label(name, 58, y + 26, 15, "#19395b", "bold");
-      hit(4, y, 257, 47, () => activate(name));
+      hit(4, y, 257, 42, () => activate(name));
     });
     grad(3, 505, 259, 58, "#418ffa", "#1856bd");
     label("Leave computer", 58, 540, 15, "white", "bold");

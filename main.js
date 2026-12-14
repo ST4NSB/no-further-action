@@ -379,6 +379,14 @@ function tick(t) {
     dirty = false;
   } else if (state === "walk" || state === "menu") refine();
 }
+// Warm the other directions before Start Game. First-use shader compilation
+// and texture uploads otherwise block the first fast turn away from the desk.
+const initialYaw = camera.rotation.y;
+for (const offset of [Math.PI, Math.PI / 2, -Math.PI / 2]) {
+  camera.rotation.y = initialYaw + offset;
+  render();
+}
+camera.rotation.y = initialYaw;
 tick(performance.now());
 start.disabled = false;
 start.innerHTML = "Start Game <b>→</b>";
